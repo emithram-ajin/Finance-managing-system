@@ -125,7 +125,12 @@ export function CustomSelect({
     }
   }
 
-  const sizeClass = size === 'sm' ? 'h-[38px] text-[13.5px]' : 'h-10 text-sm'
+  const sizeClass =
+    size === 'sm'
+      ? 'h-[38px] text-[13.5px]'
+      : size === 'lg'
+        ? 'h-11 text-sm'
+        : 'h-10 text-sm'
   const stateClass = hasError
     ? 'border-red-600'
     : isOpen
