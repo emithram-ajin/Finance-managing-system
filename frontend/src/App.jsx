@@ -68,126 +68,125 @@ const INITIAL_NOTES = [
   },
 ]
 
-function App() {
-  const [activePath, setActivePath] = useState('/overview')
-  const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
-  const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
-  const [notes, setNotes] = useState(INITIAL_NOTES)
+  function AppShell() {
+    const { isAuthenticated } = useAuth()
+    const [activePath, setActivePath] = useState('/overview')
+    const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
+    const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
+    const [notes, setNotes] = useState(INITIAL_NOTES)
 
-  const handleAddNote = (newNote) => {
-    setNotes((prev) => [newNote, ...prev])
-  }
-
-  const handleTogglePin = (noteId) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === noteId ? { ...n, pinned: !n.pinned } : n))
-    )
-  }
-
-  const handleAddIncome = (newEntry) => {
-    setIncomeEntries((prev) => [newEntry, ...prev])
-  }
-
-  const handleImportIncome = (newEntries) => {
-    setIncomeEntries((prev) => [...newEntries, ...prev])
-  }
-
-  const handleAddExpense = (newEntry) => {
-    setExpenseEntries((prev) => [newEntry, ...prev])
-  }
-
-  const handleImportExpenses = (newEntries) => {
-    setExpenseEntries((prev) => [...newEntries, ...prev])
-  }
-
-  const renderPage = () => {
-    switch (activePath) {
-      case '/finance/income':
-        return (
-          <Income
-            entries={incomeEntries}
-            onImportEntries={handleImportIncome}
-            onNavigate={setActivePath}
-          />
-        )
-      case '/finance/income/add':
-        return (
-          <AddIncome
-            onNavigate={setActivePath}
-            onAddIncome={handleAddIncome}
-          />
-        )
-      case '/finance/expenses':
-        return (
-          <Expenses
-            entries={expenseEntries}
-            incomeEntries={incomeEntries}
-            onImportEntries={handleImportExpenses}
-            onNavigate={setActivePath}
-          />
-        )
-      case '/finance/expenses/add':
-        return (
-          <AddExpense
-            mode="expense"
-            onNavigate={setActivePath}
-            onAddExpense={handleAddExpense}
-          />
-        )
-      case '/finance/expenses/refund':
-        return (
-          <AddExpense
-            mode="refund"
-            onNavigate={setActivePath}
-            onAddExpense={handleAddExpense}
-          />
-        )
-      case '/finance/balance-sheet':
-        return (
-          <BalanceSheet
-            incomeEntries={incomeEntries}
-            expenseEntries={expenseEntries}
-          />
-        )
-      case '/finance/calculator':
-        return (
-          <Calculator
-            notes={notes}
-            onAddNote={handleAddNote}
-            onTogglePin={handleTogglePin}
-            onNavigate={setActivePath}
-          />
-        )
-      case '/finance/notes':
-        return <Notes />
-      case '/catalog/products':
-        return <ProductsPage />
-      case '/catalog/services':
-        return <ServicesPage />
-      default:
-        return <PlaceholderPage activePath={activePath} onNavigate={setActivePath} />
+    const handleAddNote = (newNote) => {
+      setNotes((prev) => [newNote, ...prev])
     }
-  }
 
-  if (!isAuthenticated) {
-    return <LoginPage onPreviewNavigate={setActivePath} />
-  }
+    const handleTogglePin = (noteId) => {
+      setNotes((prev) =>
+        prev.map((n) => (n.id === noteId ? { ...n, pinned: !n.pinned } : n))
+      )
+    }
 
-  return (
-    <AppLayout activePath={activePath} onNavigate={setActivePath}>
-      {renderPage(activePath, setActivePath)}
-    </AppLayout>
-  )
-}
+    const handleAddIncome = (newEntry) => {
+      setIncomeEntries((prev) => [newEntry, ...prev])
+    }
 
-function App() {
-  return (
-    <AuthProvider>
+    const handleImportIncome = (newEntries) => {
+      setIncomeEntries((prev) => [...newEntries, ...prev])
+    }
+
+    const handleAddExpense = (newEntry) => {
+      setExpenseEntries((prev) => [newEntry, ...prev])
+    }
+
+    const handleImportExpenses = (newEntries) => {
+      setExpenseEntries((prev) => [...newEntries, ...prev])
+    }
+
+    const renderPage = () => {
+      switch (activePath) {
+        case '/finance/income':
+          return (
+            <Income
+              entries={incomeEntries}
+              onImportEntries={handleImportIncome}
+              onNavigate={setActivePath}
+            />
+          )
+        case '/finance/income/add':
+          return (
+            <AddIncome
+              onNavigate={setActivePath}
+              onAddIncome={handleAddIncome}
+            />
+          )
+        case '/finance/expenses':
+          return (
+            <Expenses
+              entries={expenseEntries}
+              incomeEntries={incomeEntries}
+              onImportEntries={handleImportExpenses}
+              onNavigate={setActivePath}
+            />
+          )
+        case '/finance/expenses/add':
+          return (
+            <AddExpense
+              mode="expense"
+              onNavigate={setActivePath}
+              onAddExpense={handleAddExpense}
+            />
+          )
+        case '/finance/expenses/refund':
+          return (
+            <AddExpense
+              mode="refund"
+              onNavigate={setActivePath}
+              onAddExpense={handleAddExpense}
+            />
+          )
+        case '/finance/balance-sheet':
+          return (
+            <BalanceSheet
+              incomeEntries={incomeEntries}
+              expenseEntries={expenseEntries}
+            />
+          )
+        case '/finance/calculator':
+          return (
+            <Calculator
+              notes={notes}
+              onAddNote={handleAddNote}
+              onTogglePin={handleTogglePin}
+              onNavigate={setActivePath}
+            />
+          )
+        case '/finance/notes':
+          return <Notes />
+        case '/catalog/products':
+          return <ProductsPage />
+        case '/catalog/services':
+          return <ServicesPage />
+        default:
+          return <PlaceholderPage activePath={activePath} onNavigate={setActivePath} />
+      }
+    }
+
+    if (!isAuthenticated) {
+      return <LoginPage onPreviewNavigate={setActivePath} />
+    }
+
+    return (
       <AppLayout activePath={activePath} onNavigate={setActivePath}>
         {renderPage()}
       </AppLayout>
+    )
+  }
+
+  function App() {
+    return (
+    <AuthProvider>
+      <AppShell />
     </AuthProvider >
   )
-}
+  }
 
-export default App
+  export default App
