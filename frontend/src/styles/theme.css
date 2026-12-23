@@ -1,0 +1,37 @@
+:root {
+  /* Brand & Accent */
+  --color-brand-primary: #0f766e;
+  --color-brand-dark: #0d6e68;
+  --color-brand-soft: #edf7f6;
+  --color-brand-gradient-start: #90d5d0;
+  --color-brand-gradient-end: #67bdb7;
+
+  /* Surfaces */
+  --color-bg-app: #f1f7f6;
+  --color-bg-surface: #ffffff;
+  --color-bg-hover: #f5faf9;
+
+  /* Borders */
+  --color-border: #e3eceb;
+  --color-border-strong: #d3e2e0;
+  --color-guide-line: #dcebe9;
+
+  /* Text */
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #64748b;
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --navbar-height: 64px;
+
+  /* Radii & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 9999px;
+  --shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+}
