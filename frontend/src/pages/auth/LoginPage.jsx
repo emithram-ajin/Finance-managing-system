@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { BrandLogoIcon, NavIcon } from '../../components/layout/Icons'
 import { ArrowRightIcon } from '../../components/catalog/CatalogIcons'
-import './LoginPage.css'
 
 const ESSENTIALS = [
   { id: 'customers', label: 'Customer Book', icon: 'users', path: '/sales/customers' },
@@ -115,53 +114,61 @@ export function LoginPage({ onPreviewNavigate }) {
   }
 
   return (
-    <div className="login-page">
-      <section className="login-hero">
-        <div className="login-hero__brand">
-          <span className="login-hero__logo">
-            <BrandLogoIcon />
-          </span>
-          <span className="login-hero__brand-name">
-            Ledgerline<span className="login-hero__brand-dot">.</span>
-          </span>
-        </div>
+            <div className="grid min-h-screen grid-cols-1 bg-white min-[921px]:grid-cols-2">
+              <section className="relative flex flex-col justify-between bg-[linear-gradient(135deg,#76c8c6_0%,#88d0cc_46%,#a1d7d7_100%)] px-6 pt-7 pb-8 text-[#16252c] min-[921px]:px-14 min-[921px]:pt-9 min-[921px]:pb-[52px]">
+                <div className="inline-flex items-center gap-[11px]">
+                  <span className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-white/52 bg-white/38 text-[#124f5d]">
+                    <BrandLogoIcon />
+                  </span>
+                    <span className="text-[19px] font-bold tracking-[-0.02em] text-[#16252c]">
+                      Ledgerline<span className="text-[#0d6e68]">.</span>
+                    </span>
+                </div>
 
-        <div className="login-hero__content">
-          <span className="login-hero__pill">BUILT FOR INDIAN BUSINESSES</span>
+                  <div className="my-auto max-w-[510px] pt-6 pb-0 min-[921px]:pt-8 min-[921px]:pb-3">
+                    <span className="inline-flex items-center rounded-full border border-white/72 bg-white/62 px-3.5 py-[7px] text-[11px] font-bold tracking-[0.08em] text-[#124f5d]">
+                      BUILT FOR INDIAN BUSINESSES
+                    </span>
 
-          <h1 className="login-hero__title">
-            A clearer view of
-            <br />
-            your business.
-          </h1>
+                      <h1 className="mt-6 mb-[18px] text-[clamp(34px,3.6vw,48px)] font-bold leading-[1.08] tracking-[-0.03em] text-[#16252c]">
+                        A clearer view of
+                        <br />
+                        your business.
+                      </h1>
 
-          <p className="login-hero__subtitle">
-            Keep your company, customer records and catalog
-            <br />
-            together in one organized workspace.
-          </p>
+                        <p className="mt-0 mb-6 text-[15.5px] leading-[1.55] text-[#213e44] min-[921px]:mb-[38px]">
+                          Keep your company, customer records and catalog
+                          <br />
+                          together in one organized workspace.
+                        </p>
 
-          <div className="login-essentials">
-            <div className="login-essentials__header">
-              <span className="login-essentials__title">Workspace essentials</span>
-              <span className="login-essentials__badge">INDIA · INR</span>
-            </div>
+                            <div className="rounded-[18px] border border-white/68 bg-[#f2fbfb]/48 px-5 pt-[18px] pb-2.5 backdrop-blur-[8px]">
+                              <div className="flex items-center justify-between gap-3 pb-3">
+                                <span className="text-sm font-semibold text-[#16252c]">
+                                  Workspace essentials
+                                </span>
+                                <span className="rounded-full border border-[#124f5d]/12 bg-white/70 px-2.5 py-1 text-[10.5px] font-bold tracking-[0.06em] text-[#124f5d]">
+                                  INDIA · INR
+                                </span>
+                              </div>
 
-            <ul className="login-essentials__list">
-              {ESSENTIALS.map((item) => (
-                <li key={item.id} className="login-essentials__item">
+                                <ul className="m-0 list-none p-0">
+                                  {ESSENTIALS.map((item) => (
+                <li key={item.id} className="border-t border-[#124f5d]/10">
                   <button
                     type="button"
-                    className="login-essentials__btn"
+                    className="group flex w-full cursor-pointer items-center justify-between rounded-[10px] border-none bg-transparent px-1 py-3 text-[#16252c] transition-colors hover:bg-white/34"
                     onClick={() => handlePreviewJump(item.path)}
                   >
-                    <span className="login-essentials__left">
-                      <span className="login-essentials__icon">
+                    <span className="flex items-center gap-3">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[#124f5d]/10 bg-white/68 text-[#124f5d]">
                         <NavIcon name={item.icon} />
                       </span>
-                      <span className="login-essentials__label">{item.label}</span>
+                      <span className="text-sm font-medium text-[#16252c]">
+                        {item.label}
+                      </span>
                     </span>
-                    <span className="login-essentials__arrow">
+                    <span className="inline-flex text-[#124f5d] transition-transform duration-150 group-hover:translate-x-[3px]">
                       <ArrowRightIcon />
                     </span>
                   </button>
@@ -171,43 +178,48 @@ export function LoginPage({ onPreviewNavigate }) {
           </div>
         </div>
 
-        <p className="login-hero__footer">Business essentials, without the clutter.</p>
+        <p className="mt-7 mb-0 text-[13.5px] font-medium text-[#213e44]">
+          Business essentials, without the clutter.
+        </p>
       </section>
 
-      <section className="login-panel">
-        <div className="login-form-wrap">
-          {/* <button
+      <section className="flex items-center justify-center bg-white px-6 pt-9 pb-12 min-[921px]:px-8 min-[921px]:py-10">
+        <div className="w-full max-w-[380px]">
+          <button
             type="button"
-            className="login-back-link"
+            className="mb-6 inline-block cursor-pointer border-none bg-transparent p-0 text-[13.5px] font-semibold text-[#124f5d] no-underline hover:text-[#0f766e] hover:underline hover:underline-offset-4"
             onClick={() => handlePreviewJump('/overview')}
           >
             ← Back to accounts preview
-          </button> */}
+          </button>
 
-          <div className="login-lock-badge">
+          <div className="mb-[18px] flex h-10 w-10 items-center justify-center rounded-[11px] border border-[#d8e7ea] bg-[#edf7f6] text-[#124f5d]">
             <LockIcon />
           </div>
 
-          <h2 className="login-heading">
+          <h2 className="mt-0 mb-1.5 text-[28px] font-bold tracking-[-0.025em] text-slate-900">
             {isSignUp ? 'Create an account' : 'Welcome back'}
           </h2>
-          <p className="login-subheading">
+          <p className="mt-0 mb-6 text-sm text-slate-500">
             {isSignUp
               ? 'Set up your Ledgerline workspace.'
               : 'Sign in to your Ledgerline workspace.'}
           </p>
 
-          <form className="login-form" onSubmit={handleSubmit} noValidate>
+          <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
             {isSignUp && (
-              <div className="login-field">
-                <label htmlFor="login-fullname" className="login-field__label">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="login-fullname"
+                  className="text-[13px] font-semibold text-slate-700"
+                >
                   Full name
                 </label>
                 <input
                   id="login-fullname"
                   type="text"
                   autoComplete="name"
-                  className="login-field__input"
+                  className="h-11 w-full rounded-xl border border-[#9ab0ae] bg-white px-3.5 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] focus:border-[#0f766e] focus:ring-[3px] focus:ring-[#0f766e]/12"
                   placeholder="Enter your name"
                   value={fullName}
                   onChange={(e) => {
@@ -218,15 +230,18 @@ export function LoginPage({ onPreviewNavigate }) {
               </div>
             )}
 
-            <div className="login-field">
-              <label htmlFor="login-email" className="login-field__label">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="login-email"
+                className="text-[13px] font-semibold text-slate-700"
+              >
                 Email address
               </label>
               <input
                 id="login-email"
                 type="email"
                 autoComplete="email"
-                className="login-field__input"
+                className="h-11 w-full rounded-xl border border-[#9ab0ae] bg-white px-3.5 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] focus:border-[#0f766e] focus:ring-[3px] focus:ring-[#0f766e]/12"
                 placeholder="you@company.com"
                 value={email}
                 onChange={(e) => {
@@ -236,16 +251,19 @@ export function LoginPage({ onPreviewNavigate }) {
               />
             </div>
 
-            <div className="login-field">
-              <label htmlFor="login-password" className="login-field__label">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="login-password"
+                className="text-[13px] font-semibold text-slate-700"
+              >
                 Password
               </label>
-              <div className="login-password-wrap">
+              <div className="relative flex items-center">
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                  className="login-field__input login-field__input--password"
+                  className="h-11 w-full rounded-xl border border-[#9ab0ae] bg-white pr-[42px] pl-3.5 text-sm text-slate-900 outline-none transition-[border-color,box-shadow] focus:border-[#0f766e] focus:ring-[3px] focus:ring-[#0f766e]/12"
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => {
@@ -255,7 +273,7 @@ export function LoginPage({ onPreviewNavigate }) {
                 />
                 <button
                   type="button"
-                  className="login-password-toggle"
+                  className="absolute right-2.5 inline-flex cursor-pointer items-center justify-center rounded-lg border-none bg-transparent p-[5px] text-slate-500 hover:bg-[#f5faf9] hover:text-[#124f5d]"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
@@ -264,18 +282,21 @@ export function LoginPage({ onPreviewNavigate }) {
               </div>
             </div>
 
-            {error && <p className="login-error">{error}</p>}
+            {error && <p className="-mt-1 mb-0 text-[13px] text-red-600">{error}</p>}
 
-            <button type="submit" className="login-submit-btn">
+            <button
+              type="submit"
+              className="mt-1.5 h-11 w-full cursor-pointer rounded-full border border-[#124f5d]/28 bg-[linear-gradient(90deg,#74c7c2_0%,#9fdad7_100%)] text-sm font-semibold text-[#0b2e2c] transition-[filter,transform] hover:brightness-97 active:translate-y-px"
+            >
               {isSignUp ? 'Create account' : 'Sign in'}
             </button>
           </form>
 
-          <p className="login-switch">
+          <p className="mt-[22px] mb-0 text-[13.5px] text-slate-500">
             {isSignUp ? 'Already have an account?' : 'New to Ledgerline?'}{' '}
             <button
               type="button"
-              className="login-switch__btn"
+              className="cursor-pointer border-none bg-transparent p-0 text-[13.5px] font-bold text-[#124f5d] hover:underline"
               onClick={toggleMode}
             >
               {isSignUp ? 'Sign in' : 'Create an account'}

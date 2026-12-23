@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CloseModalIcon, PlusIcon } from './CatalogIcons'
 import { CustomSelect } from '../common/CustomSelect'
-import './CatalogModal.css'
 
 function buildInitialValues(fields, defaultValues, initialRecord) {
   const base = { ...defaultValues }
@@ -15,9 +14,9 @@ function buildInitialValues(fields, defaultValues, initialRecord) {
 }
 
 function getFieldSpanClass(span) {
-  if (span === 2 || span === 'full') return 'catalog-modal__field--full'
-  if (span === 'third') return 'catalog-modal__field--third'
-  return 'catalog-modal__field--half'
+  if (span === 2 || span === 'full') return 'col-span-full'
+  if (span === 'third') return 'col-span-full sm:col-span-2'
+  return 'col-span-full sm:col-span-3'
 }
 
 export function CatalogModal({
@@ -102,7 +101,7 @@ export function CatalogModal({
 
   return (
     <div
-      className="catalog-modal-backdrop"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 p-[18px] backdrop-blur-[3px]"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -111,21 +110,26 @@ export function CatalogModal({
       }}
     >
       <div
-        className="catalog-modal"
+        className="flex max-h-[calc(100vh-36px)] w-full max-w-[660px] flex-col overflow-hidden rounded-[18px] border border-[#d8e7ea] bg-white shadow-[0_24px_60px_rgba(15,23,42,0.18),0_4px_16px_rgba(15,23,42,0.06)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="catalog-modal-title"
       >
-        <div className="catalog-modal__header">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#d8e7ea] bg-[#f5fbfc] px-4 pt-4 pb-3.5 sm:px-6">
           <div>
-            <p className="catalog-modal__eyebrow">{eyebrow}</p>
-            <h2 id="catalog-modal-title" className="catalog-modal__title">
+            <p className="m-0 mb-[3px] text-[11px] font-bold uppercase tracking-[0.08em] text-[#0f766e]">
+              {eyebrow}
+            </p>
+            <h2
+              id="catalog-modal-title"
+              className="m-0 text-[19px] font-bold leading-[1.25] tracking-[-0.02em] text-slate-900"
+            >
               {title}
             </h2>
           </div>
           <button
             type="button"
-            className="catalog-modal__close"
+            className="inline-flex cursor-pointer items-center justify-center rounded-[9px] border border-transparent bg-transparent p-1.5 text-[#124f5d] transition-colors hover:border-[#cfe3e6] hover:bg-[#e6f3f5] hover:text-slate-900"
             onClick={onClose}
             aria-label="Close modal"
           >
@@ -133,19 +137,25 @@ export function CatalogModal({
           </button>
         </div>
 
-        <form className="catalog-modal__form" onSubmit={handleFormSubmit} noValidate>
-          <div className="catalog-modal__body">
-            <div className="catalog-modal__grid">
+        <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleFormSubmit} noValidate>
+          <div className="flex-1 overflow-y-auto px-4 pt-[18px] pb-5 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] sm:px-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-track]:bg-transparent">
+            <div className="grid grid-cols-1 gap-x-3.5 gap-y-[13px] sm:grid-cols-6">
               {fields.map((field) => {
                 const fieldId = `catalog-field-${field.name}`
                 const error = errors[field.name]
                 const spanClass = getFieldSpanClass(field.span)
+                const inputBorderClass = error
+                  ? 'border-red-600'
+                  : 'border-[#d3e2e0] hover:border-[#b7d0cd]'
 
                 return (
-                  <div key={field.name} className={`catalog-modal__field ${spanClass}`}>
-                    <label htmlFor={fieldId} className="catalog-modal__label">
+                  <div key={field.name} className={`flex flex-col gap-[5px] ${spanClass}`}>
+                    <label
+                      htmlFor={fieldId}
+                      className="text-[12.5px] font-semibold text-[#124f5d]"
+                    >
                       {field.label}
-                      {field.required && <span className="catalog-modal__req"> *</span>}
+                      {field.required && <span className="text-red-600"> *</span>}
                     </label>
 
                     {field.type === 'select' ? (
@@ -161,7 +171,7 @@ export function CatalogModal({
                       <textarea
                         id={fieldId}
                         rows={2}
-                        className={`catalog-modal__input catalog-modal__textarea ${error ? 'catalog-modal__input--error' : ''}`}
+                        className={`min-h-[62px] w-full resize-y rounded-[10px] border bg-white px-3 py-[9px] text-[13.5px] leading-[1.45] text-slate-900 outline-none transition-all duration-150 placeholder:text-slate-500 focus:border-[#0f766e] focus:ring-[3px] focus:ring-[#0f766e]/12 ${inputBorderClass}`}
                         placeholder={field.placeholder}
                         value={values[field.name] ?? ''}
                         onChange={(e) => handleChange(field.name, e.target.value)}
@@ -172,7 +182,7 @@ export function CatalogModal({
                         type={field.type}
                         min={field.min}
                         step={field.step}
-                        className={`catalog-modal__input ${error ? 'catalog-modal__input--error' : ''}`}
+                        className={`h-[38px] w-full rounded-[10px] border bg-white px-3 text-[13.5px] text-slate-900 outline-none transition-all duration-150 placeholder:text-slate-500 focus:border-[#0f766e] focus:ring-[3px] focus:ring-[#0f766e]/12 ${inputBorderClass}`}
                         placeholder={field.placeholder}
                         value={values[field.name] ?? ''}
                         onChange={(e) => handleChange(field.name, e.target.value)}
@@ -180,24 +190,24 @@ export function CatalogModal({
                       />
                     )}
 
-                    {error && <p className="catalog-modal__error">{error}</p>}
+                    {error && <p className="m-0 text-xs text-red-600">{error}</p>}
                   </div>
                 )
               })}
             </div>
           </div>
 
-          <div className="catalog-modal__footer">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#d8e7ea] bg-[#f8fbfb] px-4 py-3.5 sm:px-6">
             <button
               type="button"
-              className="catalog-modal__btn catalog-modal__btn--secondary"
+              className="inline-flex cursor-pointer items-center justify-center gap-[7px] rounded-full border border-[#d3e2e0] bg-white px-[18px] py-[9px] text-[13.5px] font-semibold text-slate-900 transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9]"
               onClick={onClose}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="catalog-modal__btn catalog-modal__btn--primary"
+              className="inline-flex cursor-pointer items-center justify-center gap-[7px] rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-[18px] py-[9px] text-[13.5px] font-semibold text-[#0b2e2c] transition-[filter] hover:brightness-97"
             >
               {!isEditMode && <PlusIcon />}
               <span>{submitLabel}</span>
@@ -222,7 +232,7 @@ export function ConfirmDeleteModal({ recordName, itemLabel, onCancel, onConfirm 
 
   return (
     <div
-      className="catalog-modal-backdrop"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 p-[18px] backdrop-blur-[3px]"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -231,21 +241,26 @@ export function ConfirmDeleteModal({ recordName, itemLabel, onCancel, onConfirm 
       }}
     >
       <div
-        className="catalog-modal catalog-modal--compact"
+        className="flex max-h-[calc(100vh-36px)] w-full max-w-[440px] flex-col overflow-hidden rounded-[18px] border border-[#d8e7ea] bg-white shadow-[0_24px_60px_rgba(15,23,42,0.18),0_4px_16px_rgba(15,23,42,0.06)]"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-delete-title"
       >
-        <div className="catalog-modal__header">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#d8e7ea] bg-[#f5fbfc] px-4 pt-4 pb-3.5 sm:px-6">
           <div>
-            <p className="catalog-modal__eyebrow">Confirm removal</p>
-            <h2 id="confirm-delete-title" className="catalog-modal__title">
+            <p className="m-0 mb-[3px] text-[11px] font-bold uppercase tracking-[0.08em] text-[#0f766e]">
+              Confirm removal
+            </p>
+            <h2
+              id="confirm-delete-title"
+              className="m-0 text-[19px] font-bold leading-[1.25] tracking-[-0.02em] text-slate-900"
+            >
               Delete {itemLabel}
             </h2>
           </div>
           <button
             type="button"
-            className="catalog-modal__close"
+            className="inline-flex cursor-pointer items-center justify-center rounded-[9px] border border-transparent bg-transparent p-1.5 text-[#124f5d] transition-colors hover:border-[#cfe3e6] hover:bg-[#e6f3f5] hover:text-slate-900"
             onClick={onCancel}
             aria-label="Close confirmation"
           >
@@ -253,22 +268,22 @@ export function ConfirmDeleteModal({ recordName, itemLabel, onCancel, onConfirm 
           </button>
         </div>
 
-        <div className="catalog-modal__confirm-body">
+        <div className="px-4 py-5 text-[14.5px] leading-[1.55] text-slate-700 sm:px-6">
           Are you sure you want to remove <strong>{recordName}</strong>? This action cannot be
           undone.
         </div>
 
-        <div className="catalog-modal__footer">
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#d8e7ea] bg-[#f8fbfb] px-4 py-3.5 sm:px-6">
           <button
             type="button"
-            className="catalog-modal__btn catalog-modal__btn--secondary"
+            className="inline-flex cursor-pointer items-center justify-center gap-[7px] rounded-full border border-[#d3e2e0] bg-white px-[18px] py-[9px] text-[13.5px] font-semibold text-slate-900 transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9]"
             onClick={onCancel}
           >
             Cancel
           </button>
           <button
             type="button"
-            className="catalog-modal__btn catalog-modal__btn--danger"
+            className="inline-flex cursor-pointer items-center justify-center gap-[7px] rounded-full border border-red-600 bg-red-600 px-[18px] py-[9px] text-[13.5px] font-semibold text-white transition-colors hover:bg-red-700"
             onClick={onConfirm}
           >
             Delete

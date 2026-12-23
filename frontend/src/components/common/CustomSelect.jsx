@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import './CustomSelect.css'
 
 export function CustomSelect({
   id,
@@ -46,7 +45,6 @@ export function CustomSelect({
   useLayoutEffect(() => {
     if (!isOpen) return undefined
     updateMenuPosition()
-    // Re-position if viewport resizes or scrolls while open
     window.addEventListener('resize', updateMenuPosition)
     window.addEventListener('scroll', updateMenuPosition, true)
     return () => {
@@ -127,8 +125,15 @@ export function CustomSelect({
     }
   }
 
+  const sizeClass = size === 'sm' ? 'h-[38px] text-[13.5px]' : 'h-10 text-sm'
+  const stateClass = hasError
+    ? 'border-red-600'
+    : isOpen
+      ? 'border-[#0f766e] ring-[3px] ring-[#0f766e]/12 bg-white'
+      : 'border-[#d3e2e0] hover:bg-[#f8fcfc] hover:border-[#b7d0cd] focus-visible:border-[#0f766e] focus-visible:ring-[3px] focus-visible:ring-[#0f766e]/12'
+
   return (
-    <div className="custom-select">
+    <div className="relative w-full">
       <button
         ref={triggerRef}
         id={triggerId}
@@ -137,15 +142,13 @@ export function CustomSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
-        className={`custom-select__trigger custom-select__trigger--${size} ${
-          isOpen ? 'custom-select__trigger--open' : ''
-        } ${hasError ? 'custom-select__trigger--error' : ''}`}
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3 text-left font-medium text-slate-900 outline-none transition-all duration-150 ${sizeClass} ${stateClass}`}
         onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
       >
         <span
-          className={`custom-select__value ${
-            !selectedOption ? 'custom-select__value--placeholder' : ''
+          className={`min-w-0 flex-1 truncate ${
+            !selectedOption ? 'text-slate-500 font-normal' : ''
           }`}
         >
           {selectedOption ? selectedOption.label : placeholder}
@@ -160,8 +163,8 @@ export function CustomSelect({
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={`custom-select__chevron ${
-            isOpen ? 'custom-select__chevron--open' : ''
+          className={`shrink-0 text-[#124f5d] transition-transform duration-150 ${
+            isOpen ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
         >
@@ -176,27 +179,34 @@ export function CustomSelect({
             ref={menuRef}
             id={listboxId}
             role="listbox"
-            className="custom-select__menu"
+            className="z-[120] m-0 list-none overflow-y-auto rounded-xl border border-[#d8e7ea] bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.1),0_2px_6px_rgba(15,23,42,0.04)]"
             style={menuStyle}
           >
             {options.map((opt, idx) => {
               const isSelected = String(opt.value) === String(value)
               const isHighlighted = idx === highlightedIndex
+              const optionClass =
+                isSelected && isHighlighted
+                  ? 'bg-[#e2f4f2] text-[#0d6e68] font-semibold'
+                  : isSelected
+                    ? 'bg-[#edf7f6] text-[#0d6e68] font-semibold'
+                    : isHighlighted
+                      ? 'bg-[#f5fbfc] text-[#124f5d] font-medium'
+                      : 'text-slate-700 font-medium hover:bg-[#f5fbfc] hover:text-[#124f5d]'
+
               return (
                 <li
                   key={opt.value}
                   role="option"
                   aria-selected={isSelected}
-                  className={`custom-select__option ${
-                    isSelected ? 'custom-select__option--selected' : ''
-                  } ${isHighlighted ? 'custom-select__option--highlighted' : ''}`}
+                  className={`flex cursor-pointer select-none items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition-colors duration-100 ${optionClass}`}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault()
                     handleSelectOption(opt.value)
                   }}
                 >
-                  <span className="custom-select__option-label">{opt.label}</span>
+                  <span className="truncate">{opt.label}</span>
                   {isSelected && (
                     <svg
                       width={15}
@@ -207,7 +217,7 @@ export function CustomSelect({
                       strokeWidth={2.2}
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      className="custom-select__check"
+                      className="shrink-0 text-[#0f766e]"
                       aria-hidden="true"
                     >
                       <path d="M20 6 9 17l-5-5" />
