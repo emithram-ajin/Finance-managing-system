@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { AppLayout } from './components/layout/AppLayout'
+import { LoginPage } from './pages/auth/LoginPage'
 import { ProductsPage } from './pages/catalog/ProductsPage'
 import { ServicesPage } from './pages/catalog/ServicesPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
@@ -168,12 +169,24 @@ function App() {
     }
   }
 
+  if (!isAuthenticated) {
+    return <LoginPage onPreviewNavigate={setActivePath} />
+  }
+
+  return (
+    <AppLayout activePath={activePath} onNavigate={setActivePath}>
+      {renderPage(activePath, setActivePath)}
+    </AppLayout>
+  )
+}
+
+function App() {
   return (
     <AuthProvider>
       <AppLayout activePath={activePath} onNavigate={setActivePath}>
         {renderPage()}
       </AppLayout>
-    </AuthProvider>
+    </AuthProvider >
   )
 }
 
