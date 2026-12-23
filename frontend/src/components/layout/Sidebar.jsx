@@ -2,6 +2,13 @@ import { useState } from 'react'
 import { BrandLogoIcon, ChevronRightIcon, CloseIcon, NavIcon } from './Icons'
 import './Sidebar.css'
 
+function findGroupIdForPath(items, activePath) {
+  const match = items.find(
+    (item) => item.children && item.children.some((child) => child.path === activePath),
+  )
+  return match ? match.id : null
+}
+
 export function Sidebar({
   items,
   activePath,
@@ -10,7 +17,9 @@ export function Sidebar({
   isOpen,
   onClose,
 }) {
-  const [expandedGroup, setExpandedGroup] = useState(null)
+  const [expandedGroup, setExpandedGroup] = useState(() =>
+    findGroupIdForPath(items, activePath),
+  )
 
   const toggleGroup = (groupId) => {
     setExpandedGroup((prev) => (prev === groupId ? null : groupId))
