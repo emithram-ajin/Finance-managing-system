@@ -96,7 +96,9 @@ export function findNavItemByPath(path, items = NAVIGATION_ITEMS) {
       return { group: null, item }
     }
     if (item.children) {
-      const child = item.children.find((c) => c.path === path)
+      const child = item.children.find(
+        (c) => c.path === path || (path && path.startsWith(`${c.path}/`))
+      )
       if (child) {
         return { group: item, item: child }
       }

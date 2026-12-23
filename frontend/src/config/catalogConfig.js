@@ -1,0 +1,255 @@
+export const TAX_RATE_OPTIONS = [
+  { value: '0', label: '0% (Exempt)' },
+  { value: '5', label: '5% GST' },
+  { value: '12', label: '12% GST' },
+  { value: '18', label: '18% GST' },
+  { value: '28', label: '28% GST' },
+]
+
+export const STATUS_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+]
+
+export const PRODUCT_CATEGORIES = [
+  'Electronics',
+  'Office Supplies',
+  'Hardware',
+  'Packaging',
+  'Raw Materials',
+  'Consumables',
+  'Other',
+]
+
+export const SERVICE_CATEGORIES = [
+  'Consulting',
+  'Implementation',
+  'Maintenance',
+  'Design & Creative',
+  'Support',
+  'Training',
+  'Other',
+]
+
+export const PRODUCT_UNITS = ['pcs', 'box', 'kg', 'g', 'litre', 'metre', 'set', 'pack']
+
+export const SERVICE_UNITS = ['per hour', 'per day', 'per project', 'monthly', 'retainer', 'fixed']
+
+/**
+ * Shared declarative configuration for Catalog CRUD pages.
+ */
+export const CATALOG_CONFIG = {
+  products: {
+    id: 'product',
+    eyebrow: 'FY 2026–27 · INR',
+    title: 'Products',
+    subtitle: 'Manage the product records in your workspace.',
+    addButtonLabel: 'Add product',
+    modalCreateTitle: 'Add product',
+    modalEditTitle: 'Edit product',
+    searchPlaceholder: 'Search products',
+    storageKey: 'ledgerline_catalog_products_v1',
+    categories: PRODUCT_CATEGORIES,
+    searchFields: ['name', 'sku', 'hsnCode', 'category', 'description'],
+    defaultValues: {
+      name: '',
+      sku: '',
+      category: 'Electronics',
+      unit: 'pcs',
+      price: '',
+      costPrice: '',
+      stock: '0',
+      taxRate: '18',
+      hsnCode: '',
+      status: 'active',
+      description: '',
+    },
+    fields: [
+      {
+        name: 'name',
+        label: 'Product name',
+        type: 'text',
+        placeholder: 'e.g. Wireless Barcode Scanner',
+        required: true,
+        span: 2,
+      },
+      {
+        name: 'sku',
+        label: 'SKU',
+        type: 'text',
+        placeholder: 'e.g. PRD-1001',
+      },
+      {
+        name: 'hsnCode',
+        label: 'HSN code',
+        type: 'text',
+        placeholder: 'e.g. 8471',
+      },
+      {
+        name: 'category',
+        label: 'Category',
+        type: 'select',
+        span: 'third',
+        options: PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c })),
+      },
+      {
+        name: 'unit',
+        label: 'Unit',
+        type: 'select',
+        span: 'third',
+        options: PRODUCT_UNITS.map((u) => ({ value: u, label: u })),
+      },
+      {
+        name: 'status',
+        label: 'Status',
+        type: 'select',
+        span: 'third',
+        options: STATUS_OPTIONS,
+      },
+      {
+        name: 'price',
+        label: 'Selling price (INR)',
+        type: 'number',
+        min: 0,
+        step: '0.01',
+        placeholder: '0.00',
+        required: true,
+      },
+      {
+        name: 'costPrice',
+        label: 'Cost price (INR)',
+        type: 'number',
+        min: 0,
+        step: '0.01',
+        placeholder: '0.00',
+      },
+      {
+        name: 'stock',
+        label: 'Opening stock',
+        type: 'number',
+        min: 0,
+        step: '1',
+        placeholder: '0',
+      },
+      {
+        name: 'taxRate',
+        label: 'GST rate',
+        type: 'select',
+        options: TAX_RATE_OPTIONS,
+      },
+      {
+        name: 'description',
+        label: 'Description',
+        type: 'textarea',
+        placeholder: 'Optional notes, specifications, or vendor details',
+        span: 2,
+      },
+    ],
+    columns: [
+      { key: 'name', label: 'Product', subKey: 'sku', subPrefix: 'SKU: ' },
+      { key: 'category', label: 'Category' },
+      { key: 'unitStock', label: 'Stock / Unit' },
+      { key: 'price', label: 'Selling price', align: 'right', format: 'currency' },
+      { key: 'taxRate', label: 'GST', align: 'right', format: 'percent' },
+      { key: 'status', label: 'Status', format: 'status' },
+    ],
+  },
+
+  services: {
+    id: 'service',
+    eyebrow: 'FY 2026–27 · INR',
+    title: 'Services',
+    subtitle: 'Manage the service records in your workspace.',
+    addButtonLabel: 'Add service',
+    modalCreateTitle: 'Add service',
+    modalEditTitle: 'Edit service',
+    searchPlaceholder: 'Search services',
+    storageKey: 'ledgerline_catalog_services_v1',
+    categories: SERVICE_CATEGORIES,
+    searchFields: ['name', 'code', 'sacCode', 'category', 'description'],
+    defaultValues: {
+      name: '',
+      code: '',
+      category: 'Consulting',
+      unit: 'per hour',
+      price: '',
+      taxRate: '18',
+      sacCode: '',
+      status: 'active',
+      description: '',
+    },
+    fields: [
+      {
+        name: 'name',
+        label: 'Service name',
+        type: 'text',
+        placeholder: 'e.g. Monthly Bookkeeping Retainer',
+        required: true,
+        span: 2,
+      },
+      {
+        name: 'code',
+        label: 'Service code',
+        type: 'text',
+        placeholder: 'e.g. SRV-2001',
+      },
+      {
+        name: 'sacCode',
+        label: 'SAC code',
+        type: 'text',
+        placeholder: 'e.g. 998221',
+      },
+      {
+        name: 'category',
+        label: 'Category',
+        type: 'select',
+        span: 'third',
+        options: SERVICE_CATEGORIES.map((c) => ({ value: c, label: c })),
+      },
+      {
+        name: 'unit',
+        label: 'Billing unit',
+        type: 'select',
+        span: 'third',
+        options: SERVICE_UNITS.map((u) => ({ value: u, label: u })),
+      },
+      {
+        name: 'status',
+        label: 'Status',
+        type: 'select',
+        span: 'third',
+        options: STATUS_OPTIONS,
+      },
+      {
+        name: 'price',
+        label: 'Rate (INR)',
+        type: 'number',
+        min: 0,
+        step: '0.01',
+        placeholder: '0.00',
+        required: true,
+      },
+      {
+        name: 'taxRate',
+        label: 'GST rate',
+        type: 'select',
+        options: TAX_RATE_OPTIONS,
+      },
+      {
+        name: 'description',
+        label: 'Description',
+        type: 'textarea',
+        placeholder: 'Optional scope of work, deliverables, or SLA notes',
+        span: 2,
+      },
+    ],
+    columns: [
+      { key: 'name', label: 'Service', subKey: 'code', subPrefix: 'Code: ' },
+      { key: 'category', label: 'Category' },
+      { key: 'unit', label: 'Billing unit' },
+      { key: 'price', label: 'Rate', align: 'right', format: 'currency' },
+      { key: 'taxRate', label: 'GST', align: 'right', format: 'percent' },
+      { key: 'status', label: 'Status', format: 'status' },
+    ],
+  },
+}
