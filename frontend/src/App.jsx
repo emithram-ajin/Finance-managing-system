@@ -4,25 +4,174 @@ import { AppLayout } from './components/layout/AppLayout'
 import { ProductsPage } from './pages/catalog/ProductsPage'
 import { ServicesPage } from './pages/catalog/ServicesPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import Income from './pages/Finance/income'
+import AddIncome from './pages/Finance/AddIncome'
+import Expenses from './pages/Finance/Expenses'
+import AddExpense from './pages/Finance/AddExpense'
+import BalanceSheet from './pages/Finance/BalanceSheet'
+import Calculator from './pages/Finance/Calculator'
+import Notes from './pages/Finance/Notes'
 
-function renderPage(activePath, onNavigate) {
-  switch (activePath) {
-    case '/catalog/products':
-      return <ProductsPage />
-    case '/catalog/services':
-      return <ServicesPage />
-    default:
-      return <PlaceholderPage activePath={activePath} onNavigate={onNavigate} />
-  }
-}
+const INITIAL_INCOME_ENTRIES = [
+  {
+    id: 'inc-1',
+    date: '2026-12-19',
+    description: 'opening cash',
+    category: 'vvvv',
+    categoryGroup: 'Aparna',
+    subcategory: '',
+    paymentMethod: 'Bank Transfer',
+    bankAccount: 'Bank not recorded',
+    amount: 2000,
+    entryType: 'Non-cash',
+    locked: true,
+  },
+]
+
+const INITIAL_EXPENSE_ENTRIES = [
+  {
+    id: 'exp-1',
+    date: '2026-12-19',
+    description: 'uuu',
+    category: 'Aneesha',
+    categoryGroup: 'Anusuya T',
+    subcategory: 'ttttt',
+    paymentMethod: 'Cash',
+    bankAccount: '',
+    amount: 1000,
+    entryType: 'Cash',
+    locked: true,
+  },
+  {
+    id: 'exp-2',
+    date: '2026-12-19',
+    description: 'fddd',
+    category: 'Office Rent',
+    categoryGroup: '',
+    subcategory: '',
+    paymentMethod: 'UPI',
+    bankAccount: 'Bank not recorded',
+    amount: 1000,
+    entryType: 'Non-cash',
+    locked: true,
+  },
+]
+
+const INITIAL_NOTES = [
+  {
+    id: 'note-1',
+    title: 'jjj',
+    date: '23 Dec 2026',
+    body: 'nn',
+    pinned: false,
+  },
+]
 
 function App() {
-  const [activePath, setActivePath] = useState('/catalog/products')
+  const [activePath, setActivePath] = useState('/overview')
+  const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
+  const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
+  const [notes, setNotes] = useState(INITIAL_NOTES)
+
+  const handleAddNote = (newNote) => {
+    setNotes((prev) => [newNote, ...prev])
+  }
+
+  const handleTogglePin = (noteId) => {
+    setNotes((prev) =>
+      prev.map((n) => (n.id === noteId ? { ...n, pinned: !n.pinned } : n))
+    )
+  }
+
+  const handleAddIncome = (newEntry) => {
+    setIncomeEntries((prev) => [newEntry, ...prev])
+  }
+
+  const handleImportIncome = (newEntries) => {
+    setIncomeEntries((prev) => [...newEntries, ...prev])
+  }
+
+  const handleAddExpense = (newEntry) => {
+    setExpenseEntries((prev) => [newEntry, ...prev])
+  }
+
+  const handleImportExpenses = (newEntries) => {
+    setExpenseEntries((prev) => [...newEntries, ...prev])
+  }
+
+  const renderPage = () => {
+    switch (activePath) {
+      case '/finance/income':
+        return (
+          <Income
+            entries={incomeEntries}
+            onImportEntries={handleImportIncome}
+            onNavigate={setActivePath}
+          />
+        )
+      case '/finance/income/add':
+        return (
+          <AddIncome
+            onNavigate={setActivePath}
+            onAddIncome={handleAddIncome}
+          />
+        )
+      case '/finance/expenses':
+        return (
+          <Expenses
+            entries={expenseEntries}
+            incomeEntries={incomeEntries}
+            onImportEntries={handleImportExpenses}
+            onNavigate={setActivePath}
+          />
+        )
+      case '/finance/expenses/add':
+        return (
+          <AddExpense
+            mode="expense"
+            onNavigate={setActivePath}
+            onAddExpense={handleAddExpense}
+          />
+        )
+      case '/finance/expenses/refund':
+        return (
+          <AddExpense
+            mode="refund"
+            onNavigate={setActivePath}
+            onAddExpense={handleAddExpense}
+          />
+        )
+      case '/finance/balance-sheet':
+        return (
+          <BalanceSheet
+            incomeEntries={incomeEntries}
+            expenseEntries={expenseEntries}
+          />
+        )
+      case '/finance/calculator':
+        return (
+          <Calculator
+            notes={notes}
+            onAddNote={handleAddNote}
+            onTogglePin={handleTogglePin}
+            onNavigate={setActivePath}
+          />
+        )
+      case '/finance/notes':
+        return <Notes />
+      case '/catalog/products':
+        return <ProductsPage />
+      case '/catalog/services':
+        return <ServicesPage />
+      default:
+        return <PlaceholderPage activePath={activePath} onNavigate={setActivePath} />
+    }
+  }
 
   return (
     <AuthProvider>
       <AppLayout activePath={activePath} onNavigate={setActivePath}>
-        {renderPage(activePath, setActivePath)}
+        {renderPage()}
       </AppLayout>
     </AuthProvider>
   )

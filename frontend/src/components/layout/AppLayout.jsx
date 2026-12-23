@@ -6,7 +6,6 @@ import {
 } from '../../config/navigation'
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
-import './AppLayout.css'
 
 export function AppLayout({ activePath, onNavigate, children }) {
   const { role, user, switchButtonLabel, toggleRole, signOut } = useAuth()
@@ -22,7 +21,7 @@ export function AppLayout({ activePath, onNavigate, children }) {
   }
 
   return (
-    <div className="app-layout">
+    <div className="flex min-h-screen bg-[#f1f7f6]">
       <Sidebar
         items={navItems}
         activePath={item.path}
@@ -32,7 +31,7 @@ export function AppLayout({ activePath, onNavigate, children }) {
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      <div className="app-layout__main">
+      <div className="flex flex-1 min-w-0 flex-col">
         <Navbar
           sectionLabel={group ? group.label : 'Workspace'}
           currentLabel={item.label}
@@ -42,7 +41,7 @@ export function AppLayout({ activePath, onNavigate, children }) {
           onOpenSidebar={() => setIsSidebarOpen(true)}
         />
 
-        <main className="app-layout__content">{children}</main>
+        <main className="flex-1 p-[18px] min-[901px]:p-7">{children}</main>
       </div>
     </div>
   )
