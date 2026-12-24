@@ -6,6 +6,7 @@ import {
 } from '../../config/navigation'
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
+import { FloatingCalculator } from '../common/FloatingCalculator'
 
 export function AppLayout({ activePath, onNavigate, children }) {
   const { role, user, switchButtonLabel, toggleRole, signOut } = useAuth()
@@ -43,6 +44,8 @@ export function AppLayout({ activePath, onNavigate, children }) {
 
         <main className="flex-1 p-[18px] min-[901px]:p-7">{children}</main>
       </div>
+
+      <FloatingCalculator onOpenNotes={() => onNavigate('/finance/calculator')} />
     </div>
   )
 }

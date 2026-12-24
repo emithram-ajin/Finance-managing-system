@@ -7,6 +7,7 @@ import { ServicesPage } from './pages/catalog/ServicesPage'
 import { InvoicesPage } from './pages/sales/invoices'
 import { QuotationsPage } from './pages/sales/quotations'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { OverviewPage } from './features/overview/OverviewPage'
 import Income from './pages/Finance/income'
 import AddIncome from './pages/Finance/AddIncome'
 import Expenses from './pages/Finance/Expenses'
@@ -105,6 +106,8 @@ function AppShell() {
 
   const renderPage = () => {
     switch (activePath) {
+      case '/overview':
+        return <OverviewPage onNavigate={setActivePath} />
       case '/finance/income':
         return (
           <Income

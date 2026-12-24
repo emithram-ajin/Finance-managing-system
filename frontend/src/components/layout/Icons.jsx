@@ -179,6 +179,65 @@ const ICONS = {
       <path d="M22 12h-4l-3 8-6-16-3 8H2" />
     </svg>
   ),
+  plus: (
+    <svg {...baseProps}>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  ),
+  tag: (
+    <svg {...baseProps}>
+      <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+      <line x1="7" y1="7" x2="7.01" y2="7" />
+    </svg>
+  ),
+  clock: (
+    <svg {...baseProps}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  ),
+  download: (
+    <svg {...baseProps}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m7 10 5 5 5-5" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  ),
+  upload: (
+    <svg {...baseProps}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m17 8-5-5-5 5" />
+      <line x1="12" y1="3" x2="12" y2="15" />
+    </svg>
+  ),
+  calendar: (
+    <svg {...baseProps}>
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  ),
+  arrowRight: (
+    <svg {...baseProps} width={16} height={16}>
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <path d="m12 5 7 7-7 7" />
+    </svg>
+  ),
+  arrowUpRight: (
+    <svg {...baseProps} width={15} height={15}>
+      <path d="M7 17 17 7" />
+      <path d="M9 7h8v8" />
+    </svg>
+  ),
+  barChartBox: (
+    <svg {...baseProps}>
+      <line x1="6" y1="20" x2="6" y2="14" />
+      <line x1="12" y1="20" x2="12" y2="4" />
+      <line x1="18" y1="20" x2="18" y2="10" />
+    </svg>
+  ),
 }
 
 export function NavIcon({ name }) {
