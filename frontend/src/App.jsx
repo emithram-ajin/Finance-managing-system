@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/auth/LoginPage'
@@ -71,12 +71,47 @@ const INITIAL_NOTES = [
   },
 ]
 
+const ACTIVE_PATH_STORAGE_KEY = 'ledgerline_active_path_v1'
+
+function getInitialPath() {
+  const path = window.location.pathname
+  if (path && path !== '/') {
+    return path
+  }
+  try {
+    const saved = window.sessionStorage.getItem(ACTIVE_PATH_STORAGE_KEY)
+    if (saved) return saved
+  } catch {
+    // Ignore storage errors
+  }
+  return '/overview'
+}
+
 function AppShell() {
   const { isAuthenticated } = useAuth()
-  const [activePath, setActivePath] = useState('/overview')
+  const [activePath, setActivePathState] = useState(getInitialPath)
   const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
   const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
   const [notes, setNotes] = useState(INITIAL_NOTES)
+
+  const setActivePath = (nextPath) => {
+    if (!nextPath || nextPath === activePath) return
+    try {
+      window.sessionStorage.setItem(ACTIVE_PATH_STORAGE_KEY, nextPath)
+    } catch {
+      // Ignore storage errors
+    }
+    window.history.pushState({}, '', nextPath)
+    setActivePathState(nextPath)
+  }
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActivePathState(getInitialPath())
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   const handleAddNote = (newNote) => {
     setNotes((prev) => [newNote, ...prev])
@@ -171,7 +206,13 @@ function AppShell() {
           />
         )
       case '/finance/notes':
-        return <Notes />
+        return (
+          <Notes
+            notes={notes}
+            onAddNote={handleAddNote}
+            onTogglePin={handleTogglePin}
+          />
+        )
       case '/sales/invoices':
         return <InvoicesPage onNavigate={setActivePath} />
       case '/sales/quotations':

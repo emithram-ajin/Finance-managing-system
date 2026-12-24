@@ -3,7 +3,13 @@ import { BrandLogoIcon, ChevronRightIcon, CloseIcon, NavIcon } from './Icons'
 
 function findGroupIdForPath(items, activePath) {
   const match = items.find(
-    (item) => item.children && item.children.some((child) => child.path === activePath),
+    (item) =>
+      item.children &&
+      item.children.some(
+        (child) =>
+          child.path === activePath ||
+          (activePath && activePath.startsWith(`${child.path}/`))
+      ),
   )
   return match ? match.id : null
 }
