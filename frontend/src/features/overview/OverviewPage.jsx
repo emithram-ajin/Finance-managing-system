@@ -2,16 +2,21 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { ROLES } from '../../config/navigation'
 import { ChevronRightIcon, NavIcon } from '../../components/layout/Icons'
+import { CashFlowDatePopover } from './CashFlowDatePopover'
 import {
   CATALOG_SUMMARY,
+  DEFAULT_TRANSACTIONS,
   EXPENSE_MIX,
   FINANCIAL_YEAR,
+  GRANULARITY_LABELS,
   KPI_SUMMARY,
   MONTHLY_CASH_FLOW,
   PAYMENTS_SUMMARY,
   QUICK_ACTIONS,
   RECENT_ACTIVITY,
+  buildCashFlowBuckets,
   formatINR,
+  formatShortDate,
 } from './overviewData'
 import './OverviewPage.css'
 
@@ -20,6 +25,13 @@ const RANGE_OPTIONS = [
   { id: '6m', label: '6 mo' },
   { id: 'fy', label: 'Full FY' },
 ]
+
+const TABLE_TOGGLE_LABELS = {
+  day: { show: 'View daily amounts', hide: 'Hide daily amounts', col: 'Day' },
+  week: { show: 'View weekly amounts', hide: 'Hide weekly amounts', col: 'Week' },
+  month: { show: 'View monthly amounts', hide: 'Hide monthly amounts', col: 'Month' },
+  year: { show: 'View yearly amounts', hide: 'Hide yearly amounts', col: 'Year' },
+}
 
 function CollapsibleSection({ icon, title, meta, defaultOpen = true, children }) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
@@ -151,36 +163,91 @@ function HeroArcGraphic() {
   )
 }
 
-export function OverviewPage({ onNavigate }) {
+export function OverviewPage({ onNavigate, incomeEntries, expenseEntries }) {
   const { role, user } = useAuth()
   const [range, setRange] = useState('fy')
+  const [customFilter, setCustomFilter] = useState(null)
   const [showMonthlyTable, setShowMonthlyTable] = useState(false)
 
-  const filteredMonths = useMemo(() => {
+  const transactions = useMemo(() => {
+    if (!incomeEntries && !expenseEntries) return DEFAULT_TRANSACTIONS
+    const incomes = (incomeEntries ?? []).map((e) => ({
+      id: e.id,
+      date: e.date,
+      type: 'income',
+      amount: Number(e.amount) || 0,
+      title: e.description || e.category || 'Income',
+      subtitle: `${e.category || 'Income'} · ${e.date}`,
+    }))
+    const expenses = (expenseEntries ?? []).map((e) => ({
+      id: e.id,
+      date: e.date,
+      type: 'expense',
+      amount: Number(e.amount) || 0,
+      title: e.description || e.category || 'Expense',
+      subtitle: `${e.category || 'Expense'} · ${e.date}`,
+    }))
+    return [...incomes, ...expenses]
+  }, [incomeEntries, expenseEntries])
+
+  const activeGranularity = customFilter ? customFilter.granularity : 'month'
+
+  const chartSeries = useMemo(() => {
+    if (customFilter) {
+      return buildCashFlowBuckets(
+        transactions,
+        customFilter.start,
+        customFilter.end,
+        customFilter.granularity,
+      )
+    }
     if (range === '3m') return MONTHLY_CASH_FLOW.slice(6, 9) // Oct - Dec
     if (range === '6m') return MONTHLY_CASH_FLOW.slice(3, 9) // Jul - Dec
     return MONTHLY_CASH_FLOW
-  }, [range])
+  }, [customFilter, range, transactions])
 
   const maxValue = useMemo(() => {
-    const peak = Math.max(
-      ...filteredMonths.flatMap((m) => [m.income, m.expenses]),
+    return Math.max(
+      ...chartSeries.flatMap((m) => [m.income, m.expenses]),
       1,
     )
-    return peak
-  }, [filteredMonths])
+  }, [chartSeries])
 
   const rangeTotals = useMemo(
     () =>
-      filteredMonths.reduce(
+      chartSeries.reduce(
         (acc, m) => ({
           income: acc.income + m.income,
           expenses: acc.expenses + m.expenses,
         }),
         { income: 0, expenses: 0 },
       ),
-    [filteredMonths],
+    [chartSeries],
   )
+
+  const cashFlowSubtitle = useMemo(() => {
+    if (customFilter) {
+      return `${formatShortDate(customFilter.start)} – ${formatShortDate(customFilter.end)} · ${GRANULARITY_LABELS[customFilter.granularity]}`
+    }
+    return FINANCIAL_YEAR.rangeLabel
+  }, [customFilter])
+
+  const tableLabels = TABLE_TOGGLE_LABELS[activeGranularity]
+
+  const handlePresetRange = (nextRange) => {
+    setCustomFilter(null)
+    setRange(nextRange)
+  }
+
+  const handleApplyCustomFilter = (filter) => {
+    setCustomFilter(filter)
+    setRange(null)
+  }
+
+  const handleResetCustomFilter = () => {
+    setCustomFilter(null)
+    setRange('fy')
+  }
 
   const visibleQuickActions = useMemo(
     () => QUICK_ACTIONS.filter((action) => !action.adminOnly || role === ROLES.ADMIN),
@@ -269,27 +336,29 @@ export function OverviewPage({ onNavigate }) {
             <div className="trends-card__header">
               <div>
                 <h2 className="trends-card__title">Cash flow</h2>
-                <p className="trends-card__subtitle">{FINANCIAL_YEAR.rangeLabel}</p>
+                <p className="trends-card__subtitle">{cashFlowSubtitle}</p>
               </div>
               <div className="trends-controls">
-                <div className="segmented-control" role="tablist" aria-label="Date range">
+                <div className="segmented-control" role="tablist" aria-label="Date range presets">
                   {RANGE_OPTIONS.map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
                       role="tab"
-                      aria-selected={range === opt.id}
-                      className={`segmented-control__btn ${range === opt.id ? 'segmented-control__btn--active' : ''}`}
-                      onClick={() => setRange(opt.id)}
+                      aria-selected={!customFilter && range === opt.id}
+                      className={`segmented-control__btn ${!customFilter && range === opt.id ? 'segmented-control__btn--active' : ''}`}
+                      onClick={() => handlePresetRange(opt.id)}
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
-                <button type="button" className="date-range-btn">
-                  <NavIcon name="calendar" />
-                  <span>Date range</span>
-                </button>
+                <CashFlowDatePopover
+                  isActive={Boolean(customFilter)}
+                  activeFilter={customFilter}
+                  onApply={handleApplyCustomFilter}
+                  onReset={handleResetCustomFilter}
+                />
               </div>
             </div>
 
@@ -304,45 +373,57 @@ export function OverviewPage({ onNavigate }) {
               </span>
             </div>
 
-            <div
-              className="bar-chart"
-              style={{ '--bar-count': filteredMonths.length }}
-            >
-              <div className="bar-chart__grid" aria-hidden="true">
-                <span className="bar-chart__grid-line" />
-                <span className="bar-chart__grid-line" />
-                <span className="bar-chart__grid-line" />
-                <span className="bar-chart__grid-line" />
-                <span className="bar-chart__grid-line" />
-              </div>
+            <div className="bar-chart-scroll">
+              <div
+                className="bar-chart"
+                style={{
+                  '--bar-count': Math.max(chartSeries.length, 1),
+                  minWidth:
+                    chartSeries.length > 14
+                      ? `${chartSeries.length * 64}px`
+                      : '100%',
+                }}
+              >
+                <div className="bar-chart__grid" aria-hidden="true">
+                  <span className="bar-chart__grid-line" />
+                  <span className="bar-chart__grid-line" />
+                  <span className="bar-chart__grid-line" />
+                  <span className="bar-chart__grid-line" />
+                  <span className="bar-chart__grid-line" />
+                </div>
 
-              <div className="bar-chart__bars">
-                {filteredMonths.map((item) => (
-                  <div key={item.month} className="bar-group">
-                    {item.income > 0 && (
-                      <div
-                        className="bar bar--income"
-                        style={{ height: `${Math.max((item.income / maxValue) * 100, 6)}%` }}
-                        title={`${item.month} Income: ${formatINR(item.income)}`}
-                      />
-                    )}
-                    {item.expenses > 0 && (
-                      <div
-                        className="bar bar--expense"
-                        style={{ height: `${Math.max((item.expenses / maxValue) * 100, 6)}%` }}
-                        title={`${item.month} Expenses: ${formatINR(item.expenses)}`}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
+                <div className="bar-chart__bars">
+                  {chartSeries.map((item) => (
+                    <div key={item.key ?? item.month} className="bar-group">
+                      {item.income > 0 && (
+                        <div
+                          className="bar bar--income"
+                          style={{ height: `${Math.max((item.income / maxValue) * 100, 6)}%` }}
+                          title={`${item.label ?? item.month} Income: ${formatINR(item.income)}`}
+                        />
+                      )}
+                      {item.expenses > 0 && (
+                        <div
+                          className="bar bar--expense"
+                          style={{ height: `${Math.max((item.expenses / maxValue) * 100, 6)}%` }}
+                          title={`${item.label ?? item.month} Expenses: ${formatINR(item.expenses)}`}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
 
-              <div className="bar-chart__labels">
-                {filteredMonths.map((item) => (
-                  <span key={item.month} className="bar-chart__label">
-                    {item.month}
-                  </span>
-                ))}
+                <div className="bar-chart__labels">
+                  {chartSeries.map((item) => (
+                    <span
+                      key={item.key ?? item.month}
+                      className="bar-chart__label"
+                      title={item.label ?? item.month}
+                    >
+                      {item.label ?? item.month}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -351,7 +432,7 @@ export function OverviewPage({ onNavigate }) {
               className="trends-card__link-btn"
               onClick={() => setShowMonthlyTable((prev) => !prev)}
             >
-              {showMonthlyTable ? 'Hide monthly amounts' : 'View monthly amounts'}
+              {showMonthlyTable ? tableLabels.hide : tableLabels.show}
             </button>
 
             {showMonthlyTable && (
@@ -359,15 +440,15 @@ export function OverviewPage({ onNavigate }) {
                 <table className="monthly-table">
                   <thead>
                     <tr>
-                      <th>Month</th>
+                      <th>{tableLabels.col}</th>
                       <th>Income</th>
                       <th>Expenses</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredMonths.map((row) => (
-                      <tr key={row.month}>
-                        <td>{row.month}</td>
+                    {chartSeries.map((row) => (
+                      <tr key={row.key ?? row.month}>
+                        <td>{row.label ?? row.month}</td>
                         <td>{formatINR(row.income)}</td>
                         <td>{formatINR(row.expenses)}</td>
                       </tr>

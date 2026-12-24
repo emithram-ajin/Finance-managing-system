@@ -107,7 +107,13 @@ function AppShell() {
   const renderPage = () => {
     switch (activePath) {
       case '/overview':
-        return <OverviewPage onNavigate={setActivePath} />
+        return (
+          <OverviewPage
+            onNavigate={setActivePath}
+            incomeEntries={incomeEntries}
+            expenseEntries={expenseEntries}
+          />
+        )
       case '/finance/income':
         return (
           <Income
