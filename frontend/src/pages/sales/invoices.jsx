@@ -56,17 +56,17 @@ const INVOICE_FIELDS = [
   {
     name: 'issueDate',
     label: 'Issue date',
-    type: 'text',
+    type: 'date',
     required: true,
-    placeholder: 'YYYY-MM-DD',
+    placeholder: 'dd/mm/yyyy',
     span: 'half',
   },
   {
     name: 'dueDate',
     label: 'Due date',
-    type: 'text',
+    type: 'date',
     required: false,
-    placeholder: 'YYYY-MM-DD',
+    placeholder: 'dd/mm/yyyy',
     span: 'half',
   },
   {

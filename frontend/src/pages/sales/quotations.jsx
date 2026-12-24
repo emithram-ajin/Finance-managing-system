@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { TrashIcon } from '../../components/catalog/CatalogIcons'
+import { CustomDatePicker } from '../../components/common/CustomDatePicker'
 import { CustomSelect } from '../../components/common/CustomSelect'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -204,12 +205,11 @@ export function QuotationsPage({ onNavigate }) {
                 <label htmlFor="quotation-validity" className="quotations-field__label">
                   Valid until
                 </label>
-                <input
+                <CustomDatePicker
                   id="quotation-validity"
-                  type="date"
-                  className="quotations-input"
+                  size="lg"
                   value={validUntil}
-                  onChange={(e) => setValidUntil(e.target.value)}
+                  onChange={setValidUntil}
                 />
               </div>
             )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CloseModalIcon, PlusIcon } from './CatalogIcons'
 import { CustomSelect } from '../common/CustomSelect'
+import { CustomDatePicker } from '../common/CustomDatePicker'
 
 function buildInitialValues(fields, defaultValues, initialRecord) {
   const base = { ...defaultValues }
@@ -165,6 +166,15 @@ export function CatalogModal({
                         hasError={Boolean(error)}
                         value={values[field.name] ?? ''}
                         options={field.options}
+                        onChange={(val) => handleChange(field.name, val)}
+                      />
+                    ) : field.type === 'date' ? (
+                      <CustomDatePicker
+                        id={fieldId}
+                        size="sm"
+                        hasError={Boolean(error)}
+                        value={values[field.name] ?? ''}
+                        placeholder={field.placeholder}
                         onChange={(val) => handleChange(field.name, val)}
                       />
                     ) : field.type === 'textarea' ? (

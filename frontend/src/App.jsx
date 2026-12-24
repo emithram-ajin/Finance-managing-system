@@ -6,6 +6,8 @@ import { ProductsPage } from './pages/catalog/ProductsPage'
 import { ServicesPage } from './pages/catalog/ServicesPage'
 import { InvoicesPage } from './pages/sales/invoices'
 import { QuotationsPage } from './pages/sales/quotations'
+import { CustomerBookPage } from './pages/sales/customerBook'
+import { FranchiseTrackerPage } from './pages/sales/franchiseTracker'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { OverviewPage } from './features/overview/OverviewPage'
 import Income from './pages/Finance/income'
@@ -217,6 +219,10 @@ function AppShell() {
         return <InvoicesPage onNavigate={setActivePath} />
       case '/sales/quotations':
         return <QuotationsPage onNavigate={setActivePath} />
+      case '/sales/customers':
+        return <CustomerBookPage onNavigate={setActivePath} />
+      case '/sales/franchises':
+        return <FranchiseTrackerPage onNavigate={setActivePath} />
       case '/catalog/products':
         return <ProductsPage />
       case '/catalog/services':
