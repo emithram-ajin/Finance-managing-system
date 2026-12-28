@@ -107,7 +107,7 @@ function getInitialPath() {
 }
 
 function AppShell() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, role } = useAuth()
   const [activePath, setActivePathState] = useState(getInitialPath)
   const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
   const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
