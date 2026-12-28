@@ -17,6 +17,9 @@ import AddExpense from './pages/Finance/AddExpense'
 import BalanceSheet from './pages/Finance/BalanceSheet'
 import Calculator from './pages/Finance/Calculator'
 import Notes from './pages/Finance/Notes'
+import StaffRoles from './pages/People/StaffAndRoles/StaffRoles'
+import OnBoardStaff from './pages/People/StaffAndRoles/OnBoardStaff'
+import Permissions from './pages/People/StaffAndRoles/Permissions'
 
 const INITIAL_INCOME_ENTRIES = [
   {
@@ -73,6 +76,19 @@ const INITIAL_NOTES = [
   },
 ]
 
+const INITIAL_STAFF = [
+  {
+    id: 'staff-1',
+    fullName: 'sreehari',
+    employeeCode: 'SEE',
+    role: 'Billing staff',
+    email: 'sreehari@gmail.com',
+    active: true,
+    createSignupCode: false,
+    permissions: {},
+  },
+]
+
 const ACTIVE_PATH_STORAGE_KEY = 'ledgerline_active_path_v1'
 
 function getInitialPath() {
@@ -95,6 +111,37 @@ function AppShell() {
   const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
   const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
   const [notes, setNotes] = useState(INITIAL_NOTES)
+  const [staffList, setStaffList] = useState(INITIAL_STAFF)
+  const [selectedStaffId, setSelectedStaffId] = useState(INITIAL_STAFF[0].id)
+  const [salespeople, setSalespeople] = useState([
+    { id: 'sp-1', name: 'sreehari', bdoCode: 'DWILL23', territory: 'dhyr' },
+    { id: 'sp-2', name: 'sreenandhana', bdoCode: 'C112BRE', territory: 'dhyr' },
+  ])
+
+  const handleOnboardStaff = (newMember) => {
+    setStaffList((prev) => [...prev, newMember])
+  }
+
+  const handleManageAccess = (staffId) => {
+    setSelectedStaffId(staffId)
+    setActivePath('/people/staff-roles/permissions')
+  }
+
+  const handleSaveAccess = (staffId, updates) => {
+    setStaffList((prev) =>
+      prev.map((m) => (m.id === staffId ? { ...m, ...updates } : m))
+    )
+  }
+
+  const handleAddSalesperson = (person) => {
+    setSalespeople((prev) => [...prev, person])
+  }
+
+  const handleUpdateSalesperson = (personId, updates) => {
+    setSalespeople((prev) =>
+      prev.map((p) => (p.id === personId ? { ...p, ...updates } : p))
+    )
+  }
 
   const setActivePath = (nextPath) => {
     if (!nextPath || nextPath === activePath) return
@@ -227,6 +274,36 @@ function AppShell() {
         return <ProductsPage />
       case '/catalog/services':
         return <ServicesPage />
+      case '/people/staff-roles':
+        return (
+          <StaffRoles
+            staffList={staffList}
+            salespeople={salespeople}
+            onAddSalesperson={handleAddSalesperson}
+            onUpdateSalesperson={handleUpdateSalesperson}
+            onManageAccess={handleManageAccess}
+            onNavigate={setActivePath}
+          />
+        )
+      case '/people/staff-roles/onboard':
+        return (
+          <OnBoardStaff
+            onNavigate={setActivePath}
+            onOnboardStaff={handleOnboardStaff}
+          />
+        )
+      case '/people/staff-roles/permissions': {
+        const activeMember =
+          staffList.find((m) => m.id === selectedStaffId) || staffList[0]
+        return (
+          <Permissions
+            key={activeMember?.id || 'none'}
+            member={activeMember}
+            onSaveAccess={handleSaveAccess}
+            onNavigate={setActivePath}
+          />
+        )
+      }
       default:
         return <PlaceholderPage activePath={activePath} onNavigate={setActivePath} />
     }
