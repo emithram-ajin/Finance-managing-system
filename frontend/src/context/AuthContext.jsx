@@ -28,16 +28,24 @@ function saveStoredSession(session) {
   }
 }
 
+function inferRoleFromEmail(email) {
+  const localPart = String(email || '').trim().toLowerCase().split('@')[0]
+  if (localPart.includes('account') || localPart === 'acmanager') {
+    return ROLES.ACCOUNTS_MANAGER
+  }
+  return ROLES.ADMIN
+}
+
 /**
  * Lightweight role/session context.
  * Replace local persistence with real API auth when backend is connected.
  */
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(() => loadStoredSession())
-  const [role, setRole] = useState(() => loadStoredSession()?.role || ROLES.ADMIN)
 
   const value = useMemo(() => {
-    const meta = ROLE_META[role]
+    const role = session?.role || ROLES.ADMIN
+    const meta = ROLE_META[role] || ROLE_META[ROLES.ADMIN]
     const isAuthenticated = Boolean(session?.isAuthenticated)
 
     const displayName =
@@ -51,32 +59,13 @@ export function AuthProvider({ children }) {
         email: session?.email || '',
         roleTitle: meta.roleTitle,
       },
-      switchButtonLabel: meta.switchButtonLabel,
-      toggleRole: () => {
-        const nextRole = meta.switchTo
-        setRole(nextRole)
-        if (session) {
-          const nextSession = { ...session, role: nextRole }
-          setSession(nextSession)
-          saveStoredSession(nextSession)
-        }
-      },
       signIn: ({ email, name }) => {
+        const nextRole = inferRoleFromEmail(email)
         const nextSession = {
           isAuthenticated: true,
           email: email || '',
           name: name || '',
-          role,
-        }
-        setSession(nextSession)
-        saveStoredSession(nextSession)
-      },
-      enterPreview: () => {
-        const nextSession = {
-          isAuthenticated: true,
-          email: 'preview@ledgerline.in',
-          name: '',
-          role,
+          role: nextRole,
         }
         setSession(nextSession)
         saveStoredSession(nextSession)
@@ -86,9 +75,9 @@ export function AuthProvider({ children }) {
         saveStoredSession(null)
       },
     }
-  }, [role, session])
+}, [session])
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

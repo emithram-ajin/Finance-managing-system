@@ -10,6 +10,8 @@ import {
   ArrowRightIcon,
   ChevronDownIcon,
   CloseModalIcon,
+  CopyIcon,
+  DownloadIcon,
   EditIcon,
   FilterLinesIcon,
   PlusIcon,
@@ -28,34 +30,132 @@ const SORT_OPTIONS = [
   { value: 'price_desc', label: 'Price: High to low' },
 ]
 
-function renderCellValue(record, column) {
+function escapeCsvValue(value) {
+  const str = String(value ?? '')
+  if (/[",\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
+function downloadRecordsCsv(filename, config, rows) {
+  const headers = config.fields.map((f) => f.label)
+  const lines = [
+    headers.map(escapeCsvValue).join(','),
+    ...rows.map((rec) =>
+      config.fields.map((f) => escapeCsvValue(rec[f.name])).join(','),
+    ),
+  ]
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+function StockCell({ stock, unit, name, onAdjust }) {
+  const stockNum = Number(stock ?? 0)
+  const unitLabel = unit || 'pcs'
+  const isOut = stockNum <= 0
+  const isLow = stockNum > 0 && stockNum <= 5
+
+  return (
+    <div className="inline-flex items-center gap-2">
+      <div className="inline-flex items-center rounded-lg border border-[#d8e7ea] bg-[#f8fbfb]">
+        <button
+          type="button"
+          onClick={() => onAdjust(-1)}
+          disabled={stockNum <= 0}
+          aria-label={`Decrease stock for ${name}`}
+          className="h-6 w-6 cursor-pointer border-none bg-transparent text-xs font-bold text-[#124f5d] hover:bg-[#e6f3f5] disabled:cursor-not-allowed disabled:opacity-35"
+        >
+          −
+        </button>
+        <span className="min-w-[46px] px-1.5 text-center text-xs font-semibold text-slate-800">
+          {stockNum} {unitLabel}
+        </span>
+        <button
+          type="button"
+          onClick={() => onAdjust(1)}
+          aria-label={`Increase stock for ${name}`}
+          className="h-6 w-6 cursor-pointer border-none bg-transparent text-xs font-bold text-[#124f5d] hover:bg-[#e6f3f5]"
+        >
+          +
+        </button>
+      </div>
+
+      {isOut ? (
+        <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+          Out
+        </span>
+      ) : isLow ? (
+        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+          Low
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+function StatusToggleCell({ status, onToggle }) {
+  const isActive = status !== 'inactive'
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title="Click to toggle status"
+      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold transition-colors ${
+        isActive
+          ? 'border-[#cde6e3] bg-[#edf7f6] text-[#0d6e68] hover:bg-[#dff1ef]'
+          : 'border-slate-200 bg-slate-100 text-slate-500 hover:bg-slate-200/70'
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          isActive ? 'bg-[#0f766e]' : 'bg-slate-400'
+        }`}
+      />
+      {isActive ? 'Active' : 'Inactive'}
+    </button>
+  )
+}
+
+function CatalogTableCell({ record, column, onToggleStatus, onAdjustStock }) {
   if (column.key === 'unitStock') {
-    const stockNum = record.stock ?? 0
-    return `${stockNum} ${record.unit || 'pcs'}`
+    return (
+      <StockCell
+        stock={record.stock}
+        unit={record.unit}
+        name={record.name}
+        onAdjust={(delta) => onAdjustStock(record.id, delta)}
+      />
+    )
   }
 
   const value = record[column.key]
 
   if (column.format === 'currency') {
-    return formatINR(value)
+    return (
+      <span className="font-semibold text-slate-900 tabular-nums">
+        {formatINR(value)}
+      </span>
+    )
   }
 
   if (column.format === 'percent') {
-    return `${value ?? 0}%`
+    return <span className="tabular-nums">{`${value ?? 0}%`}</span>
   }
 
   if (column.format === 'status') {
-    const isActive = value !== 'inactive'
     return (
-      <span
-        className={`inline-flex items-center rounded-full px-2.5 py-[3px] text-xs font-semibold ${
-          isActive
-            ? 'bg-[#edf7f6] text-[#0d6e68]'
-            : 'bg-slate-100 text-slate-500'
-        }`}
-      >
-        {isActive ? 'Active' : 'Inactive'}
-      </span>
+      <StatusToggleCell
+        status={value}
+        onToggle={() => onToggleStatus(record.id)}
+      />
     )
   }
 
@@ -103,6 +203,19 @@ export function CatalogRecordsPage({ config }) {
     (sortBy !== 'newest' ? 1 : 0)
 
   const effectiveQuery = searchInput.trim().toLowerCase() || appliedQuery.trim().toLowerCase()
+
+  const summaryStats = useMemo(() => {
+    const activeCount = records.filter((r) => (r.status || 'active') !== 'inactive').length
+    const lowStockCount =
+      config.id === 'product'
+        ? records.filter((r) => Number(r.stock ?? 0) <= 5).length
+        : 0
+    const avgPrice =
+      records.length > 0
+        ? records.reduce((sum, r) => sum + Number(r.price || 0), 0) / records.length
+        : 0
+    return { activeCount, lowStockCount, avgPrice }
+  }, [records, config.id])
 
   const filteredRecords = useMemo(() => {
     const matches = records.filter((rec) => {
@@ -153,6 +266,30 @@ export function CatalogRecordsPage({ config }) {
     saveStoredRecords(config.storageKey, nextRecords)
   }
 
+  const handleToggleStatus = (recordId) => {
+    const now = Date.now()
+    const next = records.map((rec) =>
+      rec.id === recordId
+        ? {
+            ...rec,
+            status: (rec.status || 'active') === 'inactive' ? 'active' : 'inactive',
+            updatedAt: now,
+          }
+        : rec,
+    )
+    persistRecords(next)
+  }
+
+  const handleAdjustStock = (recordId, delta) => {
+    const now = Date.now()
+    const next = records.map((rec) => {
+      if (rec.id !== recordId) return rec
+      const nextStock = Math.max(0, Number(rec.stock ?? 0) + delta)
+      return { ...rec, stock: nextStock, updatedAt: now }
+    })
+    persistRecords(next)
+  }
+
   const handleSearchSubmit = (event) => {
     event.preventDefault()
     setAppliedQuery(searchInput)
@@ -189,6 +326,21 @@ export function CatalogRecordsPage({ config }) {
       open: true,
       mode: 'edit',
       record,
+      instanceKey: prev.instanceKey + 1,
+    }))
+  }
+
+  const openDuplicateModal = (record) => {
+    const cloned = {
+      ...record,
+      name: `${record.name} (Copy)`,
+      sku: '',
+      code: '',
+    }
+    setModalState((prev) => ({
+      open: true,
+      mode: 'create',
+      record: cloned,
       instanceKey: prev.instanceKey + 1,
     }))
   }
@@ -239,15 +391,63 @@ export function CatalogRecordsPage({ config }) {
           <p className="m-0 text-[14.5px] text-slate-500">{config.subtitle}</p>
         </div>
 
-        <button
-          type="button"
-          className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-sm font-semibold text-[#0b2e2c] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[filter,transform] hover:brightness-97 active:translate-y-px"
-          onClick={openCreateModal}
-        >
-          <PlusIcon />
-          <span>{config.addButtonLabel}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {filteredRecords.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadRecordsCsv(
+                  `${config.id}s-export.csv`,
+                  config,
+                  filteredRecords,
+                )
+              }
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#d3e2e0] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#124f5d] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9]"
+            >
+              <DownloadIcon />
+              <span>Export CSV</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-sm font-semibold text-[#0b2e2c] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[filter,transform] hover:brightness-97 active:translate-y-px"
+            onClick={openCreateModal}
+          >
+            <PlusIcon />
+            <span>{config.addButtonLabel}</span>
+          </button>
+        </div>
       </header>
+
+      {records.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#d8e7ea] bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-2xs">
+            <span className="h-2 w-2 rounded-full bg-[#0f766e]" />
+            <span>
+              <strong className="font-semibold text-slate-900">
+                {summaryStats.activeCount}
+              </strong>{' '}
+              active of {records.length}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#d8e7ea] bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-2xs">
+            <span>
+              Avg rate:{' '}
+              <strong className="font-semibold text-slate-900">
+                {formatINR(summaryStats.avgPrice)}
+              </strong>
+            </span>
+          </div>
+
+          {config.id === 'product' && summaryStats.lowStockCount > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
+              <span>{summaryStats.lowStockCount} low / out of stock</span>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-[#e3eceb] bg-white shadow-[0_4px_20px_rgba(15,23,42,0.04)]">
         <div className="p-4 sm:px-[22px] sm:pt-5 sm:pb-[18px]">
@@ -450,11 +650,25 @@ export function CatalogRecordsPage({ config }) {
                             col.align === 'right' ? 'text-right' : 'text-left'
                           }`}
                         >
-                          {renderCellValue(record, col)}
+                          <CatalogTableCell
+                            record={record}
+                            column={col}
+                            onToggleStatus={handleToggleStatus}
+                            onAdjustStock={handleAdjustStock}
+                          />
                         </td>
                       ))}
                       <td className="px-[18px] py-3.5 text-right align-middle text-slate-700">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-transparent bg-transparent p-1.5 text-slate-500 transition-colors hover:border-[#d3e2e0] hover:bg-white hover:text-[#124f5d]"
+                            onClick={() => openDuplicateModal(record)}
+                            aria-label={`Duplicate ${record.name}`}
+                            title="Duplicate"
+                          >
+                            <CopyIcon />
+                          </button>
                           <button
                             type="button"
                             className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-transparent bg-transparent p-1.5 text-slate-500 transition-colors hover:border-[#d3e2e0] hover:bg-white hover:text-[#0d6e68]"
@@ -519,6 +733,7 @@ export function CatalogRecordsPage({ config }) {
         title={
           modalState.mode === 'edit' ? config.modalEditTitle : config.modalCreateTitle
         }
+        isEditMode={modalState.mode === 'edit'}
         fields={config.fields}
         defaultValues={config.defaultValues}
         initialRecord={modalState.record}

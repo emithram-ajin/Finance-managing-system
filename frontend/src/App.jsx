@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { ROLES } from './config/navigation'
 import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/auth/LoginPage'
 import { ProductsPage } from './pages/catalog/ProductsPage'
@@ -188,8 +189,13 @@ function AppShell() {
     setExpenseEntries((prev) => [...newEntries, ...prev])
   }
 
+  const isAdminOnlyRoute =
+    activePath.startsWith('/people/') || activePath.startsWith('/admin/')
+  const effectivePath =
+    role !== ROLES.ADMIN && isAdminOnlyRoute ? '/overview' : activePath
+
   const renderPage = () => {
-    switch (activePath) {
+    switch (effectivePath) {
       case '/overview':
         return (
           <OverviewPage
@@ -305,16 +311,16 @@ function AppShell() {
         )
       }
       default:
-        return <PlaceholderPage activePath={activePath} onNavigate={setActivePath} />
+        return <PlaceholderPage activePath={effectivePath} onNavigate={setActivePath} />
     }
   }
 
   if (!isAuthenticated) {
-    return <LoginPage onPreviewNavigate={setActivePath} />
+    return <LoginPage onLoginSuccess={() => setActivePath('/overview')} />
   }
 
   return (
-    <AppLayout activePath={activePath} onNavigate={setActivePath}>
+    <AppLayout activePath={effectivePath} onNavigate={setActivePath}>
       {renderPage()}
     </AppLayout>
   )

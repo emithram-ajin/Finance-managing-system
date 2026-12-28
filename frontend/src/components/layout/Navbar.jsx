@@ -3,8 +3,6 @@ import { MenuIcon } from './Icons'
 export function Navbar({
   sectionLabel,
   currentLabel,
-  switchButtonLabel,
-  onToggleRole,
   onSignOut,
   onOpenSidebar,
 }) {
@@ -33,13 +31,6 @@ export function Navbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
-        <button
-          type="button"
-          className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-3 py-[7px] text-[12.5px] font-semibold text-slate-900 shadow-xs transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9] min-[541px]:px-4 min-[541px]:py-2 min-[541px]:text-[13.5px]"
-          onClick={onToggleRole}
-        >
-          {switchButtonLabel}
-        </button>
         <button
           type="button"
           className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-3 py-[7px] text-[12.5px] font-semibold text-slate-900 shadow-xs transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9] min-[541px]:px-4 min-[541px]:py-2 min-[541px]:text-[13.5px]"

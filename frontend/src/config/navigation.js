@@ -7,16 +7,12 @@ export const ROLE_META = {
   [ROLES.ADMIN]: {
     label: 'Admin',
     roleTitle: 'Company owner',
-    userName: 'test pdf',
-    switchButtonLabel: 'Accounts Manager view',
-    switchTo: ROLES.ACCOUNTS_MANAGER,
+    userName: 'Admin',
   },
   [ROLES.ACCOUNTS_MANAGER]: {
     label: 'Accounts Manager',
     roleTitle: 'Accounts manager',
     userName: 'Accounts Manager',
-    switchButtonLabel: 'Admin view',
-    switchTo: ROLES.ADMIN,
   },
 }
 

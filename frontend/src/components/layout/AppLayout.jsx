@@ -9,15 +9,15 @@ import { Sidebar } from './Sidebar'
 import { FloatingCalculator } from '../common/FloatingCalculator'
 
 export function AppLayout({ activePath, onNavigate, children }) {
-  const { role, user, switchButtonLabel, toggleRole, signOut } = useAuth()
+  const { role, user, signOut } = useAuth()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   const navItems = getNavigationForRole(role)
   const { group, item } = findNavItemByPath(activePath, navItems)
 
-  const handleToggleRole = () => {
-    toggleRole()
+  const handleSignOut = () => {
     setIsSidebarOpen(false)
+    signOut()
     onNavigate('/overview')
   }
 
@@ -36,9 +36,7 @@ export function AppLayout({ activePath, onNavigate, children }) {
         <Navbar
           sectionLabel={group ? group.label : 'Workspace'}
           currentLabel={item.label}
-          switchButtonLabel={switchButtonLabel}
-          onToggleRole={handleToggleRole}
-          onSignOut={signOut}
+          onSignOut={handleSignOut}
           onOpenSidebar={() => setIsSidebarOpen(true)}
         />
 

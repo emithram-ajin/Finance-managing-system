@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatINR } from '../../utils/formatters'
 import { CloseModalIcon, PlusIcon } from './CatalogIcons'
 import { CustomSelect } from '../common/CustomSelect'
 import { CustomDatePicker } from '../common/CustomDatePicker'
@@ -20,6 +21,12 @@ function getFieldSpanClass(span) {
   return 'col-span-full sm:col-span-3'
 }
 
+function generateCatalogCode(fieldName) {
+  const prefix = fieldName === 'sku' ? 'PRD' : 'SRV'
+  const randomDigits = Math.floor(1000 + Math.random() * 9000)
+  return `${prefix}-${randomDigits}`
+}
+
 export function CatalogModal({
   isOpen,
   title,
@@ -27,6 +34,7 @@ export function CatalogModal({
   fields,
   defaultValues,
   initialRecord,
+  isEditMode = false,
   submitLabel,
   onClose,
   onSubmit,
@@ -48,8 +56,6 @@ export function CatalogModal({
   }, [isOpen, onClose])
 
   if (!isOpen) return null
-
-  const isEditMode = Boolean(initialRecord)
 
   const handleChange = (name, value) => {
     setValues((prev) => ({ ...prev, [name]: value }))
@@ -100,6 +106,19 @@ export function CatalogModal({
     onSubmit(normalized)
   }
 
+  // Live GST & margin calculation preview
+  const sellingPrice = Number(values.price) || 0
+  const costPriceRaw = values.costPrice
+  const hasCostField = fields.some((f) => f.name === 'costPrice')
+  const hasCostPrice = hasCostField && costPriceRaw !== '' && Number.isFinite(Number(costPriceRaw))
+  const costPrice = hasCostPrice ? Number(costPriceRaw) : 0
+  const gstRate = Number(values.taxRate) || 0
+  const gstAmount = (sellingPrice * gstRate) / 100
+  const totalWithGst = sellingPrice + gstAmount
+  const unitMargin = sellingPrice - costPrice
+  const marginPct =
+    sellingPrice > 0 ? Math.round((unitMargin / sellingPrice) * 1000) / 10 : 0
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/45 p-[18px] backdrop-blur-[3px]"
@@ -145,19 +164,34 @@ export function CatalogModal({
                 const fieldId = `catalog-field-${field.name}`
                 const error = errors[field.name]
                 const spanClass = getFieldSpanClass(field.span)
+                const isCodeField = field.name === 'sku' || field.name === 'code'
                 const inputBorderClass = error
                   ? 'border-red-600'
                   : 'border-[#d3e2e0] hover:border-[#b7d0cd]'
 
                 return (
                   <div key={field.name} className={`flex flex-col gap-[5px] ${spanClass}`}>
-                    <label
-                      htmlFor={fieldId}
-                      className="text-[12.5px] font-semibold text-[#124f5d]"
-                    >
-                      {field.label}
-                      {field.required && <span className="text-red-600"> *</span>}
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={fieldId}
+                        className="text-[12.5px] font-semibold text-[#124f5d]"
+                      >
+                        {field.label}
+                        {field.required && <span className="text-red-600"> *</span>}
+                      </label>
+
+                      {isCodeField && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleChange(field.name, generateCatalogCode(field.name))
+                          }
+                          className="cursor-pointer rounded-md border border-[#d8e7ea] bg-[#f5fbfc] px-2 py-0.5 text-[11px] font-semibold text-[#124f5d] transition-colors hover:border-[#b7d0cd] hover:bg-[#e6f3f5]"
+                        >
+                          Auto-generate
+                        </button>
+                      )}
+                    </div>
 
                     {field.type === 'select' ? (
                       <CustomSelect
@@ -204,6 +238,46 @@ export function CatalogModal({
                   </div>
                 )
               })}
+            </div>
+
+            {/* Live GST & Profit Margin Preview */}
+            <div className="mt-4 rounded-xl border border-[#d8e7ea] bg-[#f5fbfc] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+                  <div>
+                    <span className="text-slate-500">Base: </span>
+                    <span className="font-semibold text-slate-800">
+                      {formatINR(sellingPrice)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">GST ({gstRate}%): </span>
+                    <span className="font-semibold text-[#124f5d]">
+                      +{formatINR(gstAmount)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Total incl. GST: </span>
+                    <span className="font-bold text-slate-900">
+                      {formatINR(totalWithGst)}
+                    </span>
+                  </div>
+                </div>
+
+                {hasCostPrice && sellingPrice > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                      unitMargin > 0
+                        ? 'bg-[#edf7f6] text-[#0d6e68]'
+                        : unitMargin === 0
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-red-50 text-red-700'
+                    }`}
+                  >
+                    Margin: {formatINR(unitMargin)} ({marginPct}%)
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
