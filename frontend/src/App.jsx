@@ -5,6 +5,10 @@ import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/auth/LoginPage'
 import { ProductsPage } from './pages/catalog/ProductsPage'
 import { ServicesPage } from './pages/catalog/ServicesPage'
+import { CompanySettingsPage } from './pages/Administration/CompanySettings'
+import { BankAccountsPage } from './pages/Administration/BankAccounts'
+import { CategoriesPage } from './pages/Administration/Categories'
+import { ActivityLogPage } from './pages/Administration/ActivityLog'
 import { InvoicesPage } from './pages/sales/invoices'
 import { QuotationsPage } from './pages/sales/quotations'
 import { CustomerBookPage } from './pages/sales/customerBook'
@@ -310,6 +314,14 @@ function AppShell() {
           />
         )
       }
+      case '/admin/company-settings':
+        return <CompanySettingsPage />
+      case '/admin/bank-accounts':
+        return <BankAccountsPage />
+      case '/admin/categories':
+        return <CategoriesPage />
+      case '/admin/activity-log':
+        return <ActivityLogPage />
       default:
         return <PlaceholderPage activePath={effectivePath} onNavigate={setActivePath} />
     }
