@@ -1,83 +1,91 @@
-import { createContext, useContext, useMemo, useState } from 'react'
-import { ROLES, ROLE_META } from '../config/navigation'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { ROLES, ROLE_META, mapBackendRole } from '../config/navigation'
+import { getCurrentUser, loginUser, logoutUser } from '../services/authService'
 
 const AuthContext = createContext(null)
 
-const SESSION_STORAGE_KEY = 'ledgerline_auth_session_v1'
-
-function loadStoredSession() {
-  try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : null
-  } catch {
-    return null
-  }
+function getRoleTitle(backendRole) {
+  if (backendRole === 'superadmin') return 'Superadmin'
+  return backendRole || ROLE_META[ROLES.ADMIN].roleTitle
 }
 
-function saveStoredSession(session) {
-  try {
-    if (!session) {
-      window.localStorage.removeItem(SESSION_STORAGE_KEY)
-    } else {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
-    }
-  } catch {
-    // Ignore storage unavailability
-  }
-}
-
-function inferRoleFromEmail(email) {
-  const localPart = String(email || '').trim().toLowerCase().split('@')[0]
-  if (localPart.includes('account') || localPart === 'acmanager') {
-    return ROLES.ACCOUNTS_MANAGER
-  }
-  return ROLES.ADMIN
-}
-
-/**
- * Lightweight role/session context.
- * Replace local persistence with real API auth when backend is connected.
- */
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(() => loadStoredSession())
+  const [authUser, setAuthUser] = useState(null)
+  const [isAuthLoading, setIsAuthLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadSession() {
+      try {
+        const data = await getCurrentUser()
+        if (!cancelled) {
+          setAuthUser(data?.user ?? null)
+        }
+      } catch {
+        if (!cancelled) {
+          setAuthUser(null)
+        }
+      } finally {
+        if (!cancelled) {
+          setIsAuthLoading(false)
+        }
+      }
+    }
+
+    loadSession()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const signIn = useCallback(async ({ email, password }) => {
+    const data = await loginUser({ email, password })
+    setAuthUser(data.user)
+    return data.user
+  }, [])
+
+  const signOut = useCallback(async () => {
+    try {
+      await logoutUser()
+    } catch {
+      // Clear local session state even if network request fails
+    } finally {
+      setAuthUser(null)
+    }
+  }, [])
 
   const value = useMemo(() => {
-    const role = session?.role || ROLES.ADMIN
-    const meta = ROLE_META[role] || ROLE_META[ROLES.ADMIN]
-    const isAuthenticated = Boolean(session?.isAuthenticated)
-
-    const displayName =
-      role === ROLES.ADMIN && session?.name ? session.name : meta.userName
+    const backendRole = authUser?.role || null
+    const role = backendRole ? mapBackendRole(backendRole) : ROLES.ACCOUNTS_MANAGER
+    const isSuperadmin = backendRole === 'superadmin'
+    const permissions = authUser?.permissions || {}
+    const canManageStaff =
+      isSuperadmin || (backendRole === 'Admin' && Boolean(permissions.onboardStaff))
 
     return {
       role,
-      isAuthenticated,
+      backendRole,
+      authUser,
+      isAuthenticated: Boolean(authUser),
+      isAuthLoading,
+      isSuperadmin,
+      canManageStaff,
+      hasPermission: (key) => isSuperadmin || Boolean(permissions[key]),
       user: {
-        name: displayName,
-        email: session?.email || '',
-        roleTitle: meta.roleTitle,
+        id: authUser?.id || '',
+        name: authUser?.name || '',
+        email: authUser?.email || '',
+        employeeCode: authUser?.employeeCode || '',
+        roleTitle: getRoleTitle(backendRole),
+        permissions,
       },
-      signIn: ({ email, name }) => {
-        const nextRole = inferRoleFromEmail(email)
-        const nextSession = {
-          isAuthenticated: true,
-          email: email || '',
-          name: name || '',
-          role: nextRole,
-        }
-        setSession(nextSession)
-        saveStoredSession(nextSession)
-      },
-      signOut: () => {
-        setSession(null)
-        saveStoredSession(null)
-      },
+      signIn,
+      signOut,
     }
-}, [session])
+  }, [authUser, isAuthLoading, signIn, signOut])
 
-return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

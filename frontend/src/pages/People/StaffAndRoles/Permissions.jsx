@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ConfirmModal } from '../../../components/common/ConfirmModal'
 import { ModernSelect } from '../../../components/ui/ModernSelect'
 
 const ROLE_OPTIONS = [
@@ -63,19 +64,41 @@ export default function Permissions({ member, onSaveAccess, onNavigate }) {
     manageCustomersCatalog: Boolean(member?.permissions?.manageCustomersCatalog),
     recordViewPayroll: Boolean(member?.permissions?.recordViewPayroll),
   }))
-  const [savedBanner, setSavedBanner] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  const enabledPermissions = PERMISSION_ITEMS.filter((item) => permissions[item.key])
 
   const handlePermissionToggle = (key, nextVal) => {
-    setSavedBanner(false)
+    setErrorMessage('')
     setPermissions((prev) => ({ ...prev, [key]: nextVal }))
   }
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (onSaveAccess && member) {
-      onSaveAccess(member.id, { role, active, permissions })
+    if (!member) return
+    setErrorMessage('')
+    setShowPreview(true)
+  }
+
+  const handleConfirmSave = async () => {
+    if (!member || isSaving) return
+    setErrorMessage('')
+    setIsSaving(true)
+
+    try {
+      if (onSaveAccess) {
+        await onSaveAccess(member.id, { role, active, permissions })
+      }
+      setShowPreview(false)
+      setShowSuccess(true)
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to save access settings.')
+    } finally {
+      setIsSaving(false)
     }
-    setSavedBanner(true)
   }
 
   return (
@@ -109,23 +132,6 @@ export default function Permissions({ member, onSaveAccess, onNavigate }) {
           </button>
         </div>
 
-        {savedBanner && (
-          <div
-            className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
-            role="status"
-          >
-            <span>Access settings updated for {member?.fullName || 'staff member'}.</span>
-            <button
-              type="button"
-              className="cursor-pointer rounded-md border-none bg-transparent px-1.5 py-0.5 text-base leading-none text-current"
-              onClick={() => setSavedBanner(false)}
-              aria-label="Dismiss notification"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
         <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <ModernSelect
@@ -133,7 +139,7 @@ export default function Permissions({ member, onSaveAccess, onNavigate }) {
               label="Role"
               value={role}
               onChange={(val) => {
-                setSavedBanner(false)
+                setErrorMessage('')
                 setRole(val)
               }}
               options={ROLE_OPTIONS}
@@ -147,7 +153,7 @@ export default function Permissions({ member, onSaveAccess, onNavigate }) {
               label="Active employee and access enabled"
               checked={active}
               onChange={(val) => {
-                setSavedBanner(false)
+                setErrorMessage('')
                 setActive(val)
               }}
             />
@@ -178,13 +184,103 @@ export default function Permissions({ member, onSaveAccess, onNavigate }) {
           <div className="pt-1">
             <button
               type="submit"
-              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/35 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-xs transition-all hover:brightness-97 active:translate-y-px"
+              disabled={isSaving || !member}
+              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/35 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-xs transition-all hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-65"
             >
-              Save access
+              Review &amp; save
             </button>
           </div>
         </form>
       </section>
+
+      {/* Preview & Confirm Access Update Modal */}
+      <ConfirmModal
+        isOpen={showPreview}
+        variant="teal"
+        eyebrow="Review changes"
+        title="Confirm access update"
+        description={`Review the updated settings for ${member?.fullName || 'this staff member'} before saving.`}
+        error={errorMessage}
+        cancelLabel="Keep editing"
+        confirmLabel="Confirm & save"
+        loadingLabel="Saving..."
+        isLoading={isSaving}
+        onCancel={() => {
+          setShowPreview(false)
+          setErrorMessage('')
+        }}
+        onConfirm={handleConfirmSave}
+      >
+        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#e3eceb] bg-[#fafdfd] p-4 sm:grid-cols-2">
+          <div>
+            <div className="text-[11.5px] font-semibold text-slate-500">Staff member</div>
+            <div className="mt-0.5 text-[14px] font-semibold text-slate-900">
+              {member?.fullName || '—'}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11.5px] font-semibold text-slate-500">Role</div>
+            <div className="mt-0.5 text-[14px] font-semibold text-slate-900">{role}</div>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="text-[11.5px] font-semibold text-slate-500">Status</div>
+            <span
+              className={`mt-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                active
+                  ? 'bg-[#e6f6ec] text-[#0d6e68]'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {active ? 'Active' : 'Disabled'}
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 text-[12px] font-semibold text-slate-600">
+            Workspace permissions ({enabledPermissions.length})
+          </div>
+          {enabledPermissions.length === 0 ? (
+            <div className="rounded-xl border border-[#e3eceb] bg-[#f8fbfb] px-3.5 py-2.5 text-[13px] text-slate-500">
+              No action permissions enabled.
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {enabledPermissions.map((perm) => (
+                <span
+                  key={perm.key}
+                  className="inline-flex items-center rounded-full border border-[#c8e4e0] bg-[#edf7f6] px-3 py-1 text-[12px] font-semibold text-[#0d6e68]"
+                >
+                  {perm.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </ConfirmModal>
+
+      {/* Success Confirmation Modal */}
+      <ConfirmModal
+        isOpen={showSuccess}
+        variant="success"
+        title="Access updated"
+        description={
+          <>
+            Role and permissions for{' '}
+            <strong className="font-semibold text-slate-900">
+              {member?.fullName || 'staff member'}
+            </strong>{' '}
+            have been saved.
+          </>
+        }
+        cancelLabel="Stay here"
+        confirmLabel="Back to directory"
+        onCancel={() => setShowSuccess(false)}
+        onConfirm={() => {
+          setShowSuccess(false)
+          onNavigate?.('/people/staff-roles')
+        }}
+      />
     </div>
   )
 }

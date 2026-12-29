@@ -17,6 +17,16 @@ export const ROLE_META = {
 }
 
 /**
+ * Maps backend User.role values to the frontend navigation tier.
+ */
+export function mapBackendRole(backendRole) {
+  if (backendRole === 'superadmin' || backendRole === 'Admin') {
+    return ROLES.ADMIN
+  }
+  return ROLES.ACCOUNTS_MANAGER
+}
+
+/**
  * Single source of truth for Sidebar navigation and Breadcrumbs.
  * `roles` controls which views can see each section or child item.
  */
@@ -82,8 +92,15 @@ export const NAVIGATION_ITEMS = [
   },
 ]
 
-export function getNavigationForRole(role) {
-  return NAVIGATION_ITEMS.filter((item) => item.roles.includes(role))
+export function getNavigationForRole(role, { canManageStaff = true } = {}) {
+  return NAVIGATION_ITEMS.filter((item) => item.roles.includes(role)).map((item) => {
+    if (item.id !== 'people' || !item.children) return item
+    if (canManageStaff) return item
+    return {
+      ...item,
+      children: item.children.filter((child) => child.id !== 'staff-roles'),
+    }
+  })
 }
 
 export function findNavItemByPath(path, items = NAVIGATION_ITEMS) {

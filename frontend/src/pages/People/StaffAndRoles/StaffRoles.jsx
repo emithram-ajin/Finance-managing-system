@@ -2,6 +2,8 @@ import { useState } from 'react'
 
 export default function StaffRoles({
   staffList = [],
+  staffLoading = false,
+  staffError = '',
   salespeople = [],
   onAddSalesperson,
   onUpdateSalesperson,
@@ -114,7 +116,15 @@ export default function StaffRoles({
         </div>
 
         <div className="border-t border-[#e3eceb]">
-          {staffList.length === 0 ? (
+          {staffError ? (
+            <div className="px-6 py-6 text-sm font-medium text-red-600" role="alert">
+              {staffError}
+            </div>
+          ) : staffLoading ? (
+            <div className="px-6 py-6 text-sm text-slate-500">
+              Loading staff directory...
+            </div>
+          ) : staffList.length === 0 ? (
             <div className="px-6 py-6 text-sm text-slate-500">
               No staff accounts onboarded yet.
             </div>

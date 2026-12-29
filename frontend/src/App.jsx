@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ROLES } from './config/navigation'
+import {getAllStaff, onboardStaff, updateStaffAccess,} from './services/staffService'
 import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/auth/LoginPage'
 import { ProductsPage } from './pages/catalog/ProductsPage'
@@ -81,19 +82,6 @@ const INITIAL_NOTES = [
   },
 ]
 
-const INITIAL_STAFF = [
-  {
-    id: 'staff-1',
-    fullName: 'sreehari',
-    employeeCode: 'SEE',
-    role: 'Billing staff',
-    email: 'sreehari@gmail.com',
-    active: true,
-    createSignupCode: false,
-    permissions: {},
-  },
-]
-
 const ACTIVE_PATH_STORAGE_KEY = 'ledgerline_active_path_v1'
 
 function getInitialPath() {
@@ -111,20 +99,63 @@ function getInitialPath() {
 }
 
 function AppShell() {
-  const { isAuthenticated, role } = useAuth()
+  const { isAuthenticated, isAuthLoading, role, canManageStaff } = useAuth()
   const [activePath, setActivePathState] = useState(getInitialPath)
   const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
   const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
   const [notes, setNotes] = useState(INITIAL_NOTES)
-  const [staffList, setStaffList] = useState(INITIAL_STAFF)
-  const [selectedStaffId, setSelectedStaffId] = useState(INITIAL_STAFF[0].id)
+  const [staffList, setStaffList] = useState([])
+  const [staffLoading, setStaffLoading] = useState(false)
+  const [staffError, setStaffError] = useState('')
+  const [selectedStaffId, setSelectedStaffId] = useState(null)
   const [salespeople, setSalespeople] = useState([
     { id: 'sp-1', name: 'sreehari', bdoCode: 'DWILL23', territory: 'dhyr' },
     { id: 'sp-2', name: 'sreenandhana', bdoCode: 'C112BRE', territory: 'dhyr' },
   ])
 
-  const handleOnboardStaff = (newMember) => {
-    setStaffList((prev) => [...prev, newMember])
+  useEffect(() => {
+    if (!isAuthenticated || !canManageStaff) return
+
+    let cancelled = false
+
+    async function loadStaff() {
+      setStaffLoading(true)
+      setStaffError('')
+      try {
+        const data = await getAllStaff()
+        if (cancelled) return
+        const loaded = data?.staff ?? []
+        setStaffList(loaded)
+        setSelectedStaffId((prev) =>
+          prev && loaded.some((m) => m.id === prev) ? prev : loaded[0]?.id ?? null
+        )
+      } catch (err) {
+        if (cancelled) return
+        setStaffError(err.message || 'Unable to load staff directory.')
+      } finally {
+        if (!cancelled) setStaffLoading(false)
+      }
+    }
+
+    loadStaff()
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, canManageStaff])
+
+  const visibleStaffList = isAuthenticated && canManageStaff ? staffList : []
+  const visibleStaffError = isAuthenticated && canManageStaff ? staffError : ''
+  const visibleStaffLoading = isAuthenticated && canManageStaff ? staffLoading : false
+
+  const handleOnboardStaff = async (newMember) => {
+    const data = await onboardStaff(newMember)
+    const created = data.staff
+    setStaffList((prev) =>
+      [...prev, created].sort((a, b) => a.fullName.localeCompare(b.fullName))
+    )
+    setSelectedStaffId(created.id)
+    return created
   }
 
   const handleManageAccess = (staffId) => {
@@ -132,10 +163,13 @@ function AppShell() {
     setActivePath('/people/staff-roles/permissions')
   }
 
-  const handleSaveAccess = (staffId, updates) => {
+  const handleSaveAccess = async (staffId, updates) => {
+    const data = await updateStaffAccess(staffId, updates)
+    const updated = data.staff
     setStaffList((prev) =>
-      prev.map((m) => (m.id === staffId ? { ...m, ...updates } : m))
+      prev.map((m) => (m.id === staffId ? updated : m))
     )
+    return updated
   }
 
   const handleAddSalesperson = (person) => {
@@ -193,10 +227,14 @@ function AppShell() {
     setExpenseEntries((prev) => [...newEntries, ...prev])
   }
 
+  const isStaffRoute = activePath.startsWith('/people/staff-roles')
   const isAdminOnlyRoute =
     activePath.startsWith('/people/') || activePath.startsWith('/admin/')
   const effectivePath =
-    role !== ROLES.ADMIN && isAdminOnlyRoute ? '/overview' : activePath
+    (role !== ROLES.ADMIN && isAdminOnlyRoute) ||
+    (isStaffRoute && !canManageStaff)
+      ? '/overview'
+      : activePath
 
   const renderPage = () => {
     switch (effectivePath) {
@@ -287,7 +325,9 @@ function AppShell() {
       case '/people/staff-roles':
         return (
           <StaffRoles
-            staffList={staffList}
+            staffList={visibleStaffList}
+            staffLoading={visibleStaffLoading}
+            staffError={visibleStaffError}
             salespeople={salespeople}
             onAddSalesperson={handleAddSalesperson}
             onUpdateSalesperson={handleUpdateSalesperson}
@@ -304,7 +344,7 @@ function AppShell() {
         )
       case '/people/staff-roles/permissions': {
         const activeMember =
-          staffList.find((m) => m.id === selectedStaffId) || staffList[0]
+          visibleStaffList.find((m) => m.id === selectedStaffId) || visibleStaffList[0]
         return (
           <Permissions
             key={activeMember?.id || 'none'}
@@ -325,6 +365,14 @@ function AppShell() {
       default:
         return <PlaceholderPage activePath={effectivePath} onNavigate={setActivePath} />
     }
+  }
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f1f7f6] text-sm font-medium text-slate-600">
+        Checking session...
+      </div>
+    )
   }
 
   if (!isAuthenticated) {

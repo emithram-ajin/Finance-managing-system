@@ -31,3 +31,16 @@ export function requireSuperadmin(request, response, next) {
   }
   next()
 }
+
+export function requireStaffManager(request, response, next) {
+  const user = request.authUser
+  const isSuperadmin = user?.role === 'superadmin'
+  const isPermittedAdmin =
+    user?.role === 'Admin' && Boolean(user?.permissions?.onboardStaff)
+
+  if (!isSuperadmin && !isPermittedAdmin) {
+    response.status(403).json({ message: 'Staff management permission required.' })
+    return
+  }
+  next()
+}

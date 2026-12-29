@@ -1,14 +1,14 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { hashPassword } from '../lib/auth.js'
-import { authenticate, requireSuperadmin } from '../middleware/auth.js'
+import { authenticate, requireStaffManager } from '../middleware/auth.js'
 import { STAFF_PERMISSION_KEYS, STAFF_ROLES, User } from '../models/User.js'
 
 const router = Router()
 const roleSet = new Set(STAFF_ROLES)
 const permissionSet = new Set(STAFF_PERMISSION_KEYS)
 
-router.use(authenticate, requireSuperadmin)
+router.use(authenticate, requireStaffManager)
 
 function publicStaff(user) {
   return {
@@ -58,9 +58,11 @@ router.post('/', async (request, response) => {
   const normalizedCode = typeof employeeCode === 'string' ? employeeCode.trim().toUpperCase() : ''
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
   const normalizedPermissions = validatePermissions(permissions)
+  const normalizedCreateSignupCode =
+    createSignupCode === undefined ? false : createSignupCode
 
-  if (typeof password !== 'string' || !password || password.length > 128) {
-    response.status(400).json({ message: 'Password is required and must be 128 characters or fewer.' })
+  if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
+    response.status(400).json({ message: 'Password must be between 6 and 128 characters.' })
     return
   }
 
@@ -73,7 +75,7 @@ router.post('/', async (request, response) => {
     normalizedEmail.length > 254 ||
     !roleSet.has(role) ||
     typeof active !== 'boolean' ||
-    typeof createSignupCode !== 'boolean' ||
+    typeof normalizedCreateSignupCode !== 'boolean' ||
     !normalizedPermissions
   ) {
     response.status(400).json({ message: 'Staff profile contains invalid or missing fields.' })
@@ -88,7 +90,7 @@ router.post('/', async (request, response) => {
       passwordHash: await hashPassword(password),
       role,
       active,
-      createSignupCode,
+      createSignupCode: normalizedCreateSignupCode,
       permissions: normalizedPermissions,
     })
     response.status(201).json({ staff: publicStaff(user) })
@@ -109,19 +111,25 @@ router.patch('/:id', async (request, response) => {
 
   const { role, active, createSignupCode, permissions } = request.body ?? {}
   const normalizedPermissions = validatePermissions(permissions)
+  const hasCreateSignupCode = createSignupCode !== undefined
   if (
     !roleSet.has(role) ||
     typeof active !== 'boolean' ||
-    typeof createSignupCode !== 'boolean' ||
+    (hasCreateSignupCode && typeof createSignupCode !== 'boolean') ||
     !normalizedPermissions
   ) {
     response.status(400).json({ message: 'Access settings contain invalid or missing fields.' })
     return
   }
 
+  const updateFields = { role, active, permissions: normalizedPermissions }
+  if (hasCreateSignupCode) {
+    updateFields.createSignupCode = createSignupCode
+  }
+
   const user = await User.findOneAndUpdate(
     { _id: request.params.id, role: { $in: STAFF_ROLES } },
-    { $set: { role, active, createSignupCode, permissions: normalizedPermissions } },
+    { $set: updateFields },
     { returnDocument: 'after', runValidators: true }
   )
   if (!user) {

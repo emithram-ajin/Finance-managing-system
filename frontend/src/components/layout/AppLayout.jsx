@@ -9,15 +9,15 @@ import { Sidebar } from './Sidebar'
 import { FloatingCalculator } from '../common/FloatingCalculator'
 
 export function AppLayout({ activePath, onNavigate, children }) {
-  const { role, user, signOut } = useAuth()
+  const { role, user, canManageStaff, signOut } = useAuth()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
-  const navItems = getNavigationForRole(role)
+  const navItems = getNavigationForRole(role, { canManageStaff })
   const { group, item } = findNavItemByPath(activePath, navItems)
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     setIsSidebarOpen(false)
-    signOut()
+    await signOut()
     onNavigate('/overview')
   }
 
