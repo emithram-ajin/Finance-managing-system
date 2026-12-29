@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ROLES } from './config/navigation'
-import {getAllStaff, onboardStaff, updateStaffAccess,} from './services/staffService'
+import { getAllStaff, onboardStaff, updateStaffAccess } from './services/staffService'
 import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/auth/LoginPage'
 import { ProductsPage } from './pages/catalog/ProductsPage'
@@ -233,7 +233,7 @@ function AppShell() {
     activePath.startsWith('/people/') || activePath.startsWith('/admin/')
   const effectivePath =
     (role !== ROLES.ADMIN && isAdminOnlyRoute) ||
-    (isStaffRoute && !canManageStaff)
+      (isStaffRoute && !canManageStaff)
       ? '/overview'
       : activePath
 
@@ -383,18 +383,18 @@ function AppShell() {
   }
 
   return (
-    <AppLayout activePath={effectivePath} onNavigate={setActivePath}>
-      {renderPage()}
-    </AppLayout>
-  )
+      <AppLayout activePath={effectivePath} onNavigate={setActivePath}>
+        {renderPage()}
+      </AppLayout>
+      )
 }
 
-function App() {
+      function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
-  )
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+      )
 }
 
-export default App
+      export default App

@@ -231,8 +231,8 @@ export function LoginPage({ onLoginSuccess }) {
           <p className="mt-6 mb-0 text-[12.5px] text-slate-500">
             Accounts are provisioned by your workspace administrator.
           </p>
-        </div>
-      </section>
-    </div>
+        </div >
+      </section >
+    </div >
   )
 }
