@@ -10,6 +10,7 @@ const ROLE_OPTIONS = [
 ]
 
 const PERMISSION_ITEMS = [
+  { key: 'onboardStaff', label: 'Onboard staff' },
   { key: 'generateInvoices', label: 'Generate invoices' },
   { key: 'editProformaNotes', label: 'Edit proforma notes' },
   { key: 'voidProformaInvoices', label: 'Void proforma invoices' },
@@ -53,6 +54,7 @@ export default function Permissions({ member, onSaveAccess, onNavigate }) {
   const [role, setRole] = useState(member?.role || 'Billing staff')
   const [active, setActive] = useState(member?.active ?? true)
   const [permissions, setPermissions] = useState(() => ({
+    onboardStaff: Boolean(member?.permissions?.onboardStaff),
     generateInvoices: Boolean(member?.permissions?.generateInvoices),
     editProformaNotes: Boolean(member?.permissions?.editProformaNotes),
     voidProformaInvoices: Boolean(member?.permissions?.voidProformaInvoices),

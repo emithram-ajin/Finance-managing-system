@@ -9,6 +9,7 @@ export const STAFF_ROLES = [
 ]
 
 export const STAFF_PERMISSION_KEYS = [
+  'onboardStaff',
   'generateInvoices',
   'editProformaNotes',
   'voidProformaInvoices',

@@ -10,6 +10,7 @@ const ROLE_OPTIONS = [
 ]
 
 const PERMISSION_ITEMS = [
+  { key: 'onboardStaff', label: 'Onboard staff' },
   { key: 'generateInvoices', label: 'Generate invoices' },
   { key: 'editProformaNotes', label: 'Edit proforma notes' },
   { key: 'voidProformaInvoices', label: 'Void proforma invoices' },
@@ -57,6 +58,7 @@ const INITIAL_FORM = {
   active: true,
   createSignupCode: false,
   permissions: {
+    onboardStaff: false,
     generateInvoices: false,
     editProformaNotes: false,
     voidProformaInvoices: false,
