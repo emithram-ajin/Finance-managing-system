@@ -1,0 +1,134 @@
+import { Router } from 'express'
+import mongoose from 'mongoose'
+import { hashPassword } from '../lib/auth.js'
+import { authenticate, requireSuperadmin } from '../middleware/auth.js'
+import { STAFF_PERMISSION_KEYS, STAFF_ROLES, User } from '../models/User.js'
+
+const router = Router()
+const roleSet = new Set(STAFF_ROLES)
+const permissionSet = new Set(STAFF_PERMISSION_KEYS)
+
+router.use(authenticate, requireSuperadmin)
+
+function publicStaff(user) {
+  return {
+    id: user.id,
+    fullName: user.name,
+    employeeCode: user.employeeCode,
+    email: user.email,
+    role: user.role,
+    active: user.active,
+    createSignupCode: user.createSignupCode,
+    permissions: Object.fromEntries(
+      STAFF_PERMISSION_KEYS.map((key) => [key, Boolean(user.permissions?.[key])])
+    ),
+  }
+}
+
+function validatePermissions(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const entries = Object.entries(value)
+  if (entries.some(([key, enabled]) => !permissionSet.has(key) || typeof enabled !== 'boolean')) {
+    return null
+  }
+  return Object.fromEntries(STAFF_PERMISSION_KEYS.map((key) => [key, value[key] === true]))
+}
+
+function hasDuplicateKey(error) {
+  return error?.code === 11000
+}
+
+router.get('/', async (request, response) => {
+  const users = await User.find({ role: { $in: STAFF_ROLES } }).sort({ name: 1 })
+  response.json({ staff: users.map(publicStaff) })
+})
+
+router.post('/', async (request, response) => {
+  const {
+    fullName,
+    employeeCode,
+    email,
+    password,
+    role,
+    active,
+    createSignupCode,
+    permissions,
+  } = request.body ?? {}
+  const normalizedName = typeof fullName === 'string' ? fullName.trim() : ''
+  const normalizedCode = typeof employeeCode === 'string' ? employeeCode.trim().toUpperCase() : ''
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+  const normalizedPermissions = validatePermissions(permissions)
+
+  if (typeof password !== 'string' || !password || password.length > 128) {
+    response.status(400).json({ message: 'Password is required and must be 128 characters or fewer.' })
+    return
+  }
+
+  if (
+    normalizedName.length < 2 ||
+    normalizedName.length > 100 ||
+    !normalizedCode ||
+    normalizedCode.length > 32 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+    normalizedEmail.length > 254 ||
+    !roleSet.has(role) ||
+    typeof active !== 'boolean' ||
+    typeof createSignupCode !== 'boolean' ||
+    !normalizedPermissions
+  ) {
+    response.status(400).json({ message: 'Staff profile contains invalid or missing fields.' })
+    return
+  }
+
+  try {
+    const user = await User.create({
+      name: normalizedName,
+      employeeCode: normalizedCode,
+      email: normalizedEmail,
+      passwordHash: await hashPassword(password),
+      role,
+      active,
+      createSignupCode,
+      permissions: normalizedPermissions,
+    })
+    response.status(201).json({ staff: publicStaff(user) })
+  } catch (error) {
+    if (hasDuplicateKey(error)) {
+      response.status(409).json({ message: 'That email or employee code is already in use.' })
+      return
+    }
+    throw error
+  }
+})
+
+router.patch('/:id', async (request, response) => {
+  if (!mongoose.isValidObjectId(request.params.id)) {
+    response.status(400).json({ message: 'Invalid staff profile ID.' })
+    return
+  }
+
+  const { role, active, createSignupCode, permissions } = request.body ?? {}
+  const normalizedPermissions = validatePermissions(permissions)
+  if (
+    !roleSet.has(role) ||
+    typeof active !== 'boolean' ||
+    typeof createSignupCode !== 'boolean' ||
+    !normalizedPermissions
+  ) {
+    response.status(400).json({ message: 'Access settings contain invalid or missing fields.' })
+    return
+  }
+
+  const user = await User.findOneAndUpdate(
+    { _id: request.params.id, role: { $in: STAFF_ROLES } },
+    { $set: { role, active, createSignupCode, permissions: normalizedPermissions } },
+    { returnDocument: 'after', runValidators: true }
+  )
+  if (!user) {
+    response.status(404).json({ message: 'Staff profile not found.' })
+    return
+  }
+  response.json({ staff: publicStaff(user) })
+})
+
+export default router
