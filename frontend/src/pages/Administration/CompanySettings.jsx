@@ -229,7 +229,10 @@ function validateCompanyForm(values) {
       businessAddress: form.businessAddress.trim(),
       phone: form.phone.trim(),
       businessEmail: form.businessEmail.trim(),
-      gstin: form.gstin.trim().toUpperCase(),
+      gstin:
+        form.gstRegistration === 'Unregistered'
+          ? ''
+          : form.gstin.trim().toUpperCase(),
       pan: form.pan.trim().toUpperCase(),
       invoicePrefix: form.invoicePrefix.trim().toUpperCase(),
     }
@@ -270,6 +273,28 @@ function validateCompanyForm(values) {
       </header>
 
       <div className="flex min-h-[calc(100vh-190px)] w-full flex-col rounded-[20px] border border-[#e3eceb] bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] sm:p-7">
+        <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#edf3f2] pb-4">
+          <h2 className="m-0 text-[16px] font-semibold text-slate-900">
+            Business details
+          </h2>
+
+          {!isEditing && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handleStartEdit}
+              aria-label="Edit company settings"
+              title="Edit company settings"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#e3eceb] bg-white text-slate-600 transition-colors hover:border-[#cddfdc] hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+              </svg>
+            </button>
+          )}
+        </div>
+
         <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col justify-between">
           <div className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             <div>
@@ -430,7 +455,17 @@ function validateCompanyForm(values) {
                 label="GST registration"
                 value={form.gstRegistration}
                 disabled={!isEditing}
-                onChange={(val) => handleChange('gstRegistration', val)}
+                onChange={(val) => {
+                  handleChange('gstRegistration', val)
+                  if (val === 'Unregistered') {
+                    setForm((prev) => ({
+                      ...prev,
+                      gstRegistration: val,
+                      gstin: '',
+                    }))
+                    setErrors((prev) => ({ ...prev, gstin: '' }))
+                  }
+                }}
                 options={GST_REGISTRATION_OPTIONS}
               />
             </div>
@@ -450,10 +485,18 @@ function validateCompanyForm(values) {
                 type="text"
                 maxLength={15}
                 value={form.gstin}
-                disabled={!isEditing}
+                disabled={!isEditing || form.gstRegistration === 'Unregistered'}
+                placeholder={
+                  form.gstRegistration === 'Unregistered'
+                    ? 'Not required for unregistered'
+                    : ''
+                }
                 onChange={(e) => handleChange('gstin', e.target.value.toUpperCase())}
                 onBlur={() => handleBlur('gstin')}
-                className={getInputClass(errors.gstin, isEditing)}
+                className={getInputClass(
+                  errors.gstin,
+                  isEditing && form.gstRegistration !== 'Unregistered'
+                )}
               />
               {errors.gstin && (
                 <p className="mt-1 mb-0 text-[12px] text-rose-600">{errors.gstin}</p>
@@ -510,55 +553,48 @@ function validateCompanyForm(values) {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#edf3f2] pt-5">
-            {!isEditing ? (
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={handleStartEdit}
-                className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-[13.5px] font-semibold text-[#0b2e2c] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[filter,transform] hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Edit
-              </button>
-            ) : (
-              <>
-                <button
-                  type="submit"
-                  disabled={isSaving || isLoading}
-                  className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-[13.5px] font-semibold text-[#0b2e2c] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[filter,transform] hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSaving ? 'Saving...' : 'Save company'}
-                </button>
+          {(isEditing || isLoading || saveMessage || apiError) && (
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#edf3f2] pt-5">
+              {isEditing && (
+                <>
+                  <button
+                    type="submit"
+                    disabled={isSaving || isLoading}
+                    className="inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-[13.5px] font-semibold text-[#0b2e2c] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[filter,transform] hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isSaving ? 'Saving...' : 'Save company'}
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={handleCancelEdit}
-                  className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-5 py-2.5 text-[13.5px] font-semibold text-slate-700 hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  Cancel
-                </button>
-              </>
-            )}
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={handleCancelEdit}
+                    className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-5 py-2.5 text-[13.5px] font-semibold text-slate-700 hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                </>
+              )}
 
-            {isLoading && (
-              <span className="text-[13px] text-slate-500" role="status">
-                Loading settings...
-              </span>
-            )}
+              {isLoading && (
+                <span className="text-[13px] text-slate-500" role="status">
+                  Loading settings...
+                </span>
+              )}
 
-            {saveMessage && (
-              <span className="text-[13px] font-medium text-[#0f766e]" role="status">
-                {saveMessage}
-              </span>
-            )}
+              {saveMessage && (
+                <span className="text-[13px] font-medium text-[#0f766e]" role="status">
+                  {saveMessage}
+                </span>
+              )}
 
-            {apiError && (
-              <span className="text-[13px] font-medium text-rose-600" role="alert">
-                {apiError}
-              </span>
-            )}
-          </div>
+              {apiError && (
+                <span className="text-[13px] font-medium text-rose-600" role="alert">
+                  {apiError}
+                </span>
+              )}
+            </div>
+          )}
         </form>
       </div>
     </section>

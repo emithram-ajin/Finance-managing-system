@@ -85,7 +85,12 @@ router.put('/', authenticate, requireAdminAccess, async (request, response) => {
     typeof body.gstRegistration === 'string'
       ? body.gstRegistration.trim()
       : 'Unregistered'
-  const gstin = typeof body.gstin === 'string' ? body.gstin.trim().toUpperCase() : ''
+  const gstin =
+    gstRegistration === 'Unregistered'
+      ? ''
+      : typeof body.gstin === 'string'
+      ? body.gstin.trim().toUpperCase()
+      : ''
   const pan = typeof body.pan === 'string' ? body.pan.trim().toUpperCase() : ''
   const invoicePrefix =
     typeof body.invoicePrefix === 'string' ? body.invoicePrefix.trim().toUpperCase() : ''
