@@ -3,9 +3,12 @@ import mongoose from 'mongoose'
 import {
   clearAuthCookie,
   createAuthToken,
+  readAuthCookie,
   setAuthCookie,
+  verifyAuthToken,
   verifyPassword,
 } from '../lib/auth.js'
+import { recordActivity } from '../lib/activityLogger.js'
 import { authenticate } from '../middleware/auth.js'
 import { STAFF_PERMISSION_KEYS, User } from '../models/User.js'
 
@@ -44,20 +47,59 @@ router.post('/login', async (request, response) => {
 
   const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash')
   if (!user || !user.active || !(await verifyPassword(password, user.passwordHash))) {
+    await recordActivity({
+      request,
+      user: user || { email: email.trim().toLowerCase() },
+      action: 'FailedLogin',
+      resource: 'Auth',
+      record: email.trim().toLowerCase(),
+      recordId: user?.id || null,
+      after: {
+        reason: !user
+          ? 'User not found'
+          : !user.active
+            ? 'Account inactive'
+            : 'Invalid password',
+      },
+    })
     response.status(401).json({ message: 'Email or password is incorrect.' })
     return
   }
 
   const token = createAuthToken(user.id)
   setAuthCookie(response, token)
-  response.json({ user: publicUser(user) })
+  const payloadUser = publicUser(user)
+  await recordActivity({
+    request,
+    user,
+    action: 'Login',
+    resource: 'Auth',
+    record: user.email,
+    recordId: user.id,
+    after: payloadUser,
+  })
+  response.json({ user: payloadUser })
 })
 
 router.get('/me', authenticate, (request, response) => {
   response.json({ user: publicUser(request.authUser) })
 })
 
-router.post('/logout', (request, response) => {
+router.post('/logout', async (request, response) => {
+  const claims = verifyAuthToken(readAuthCookie(request))
+  if (claims && mongoose.connection.readyState === 1) {
+    const user = await User.findById(claims.userId)
+    if (user) {
+      await recordActivity({
+        request,
+        user,
+        action: 'Logout',
+        resource: 'Auth',
+        record: user.email,
+        recordId: user.id,
+      })
+    }
+  }
   clearAuthCookie(response)
   response.status(204).end()
 })

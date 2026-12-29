@@ -2,6 +2,7 @@ import 'dotenv/config'
 import cors from 'cors'
 import express from 'express'
 import { connectDB } from './config/db.js'
+import activityLogsRouter from './routes/activityLogs.js'
 import authRouter from './routes/auth.js'
 import staffRouter from './routes/staff.js'
 
@@ -15,6 +16,7 @@ app.use(cors({
 app.use(express.json({ limit: '10kb' }))
 app.use('/api/auth', authRouter)
 app.use('/api/staff', staffRouter)
+app.use('/api/activity-logs', activityLogsRouter)
 
 app.use((error, request, response, next) => {
   console.error('API request failed:', error)

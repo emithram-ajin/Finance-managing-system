@@ -44,3 +44,12 @@ export function requireStaffManager(request, response, next) {
   }
   next()
 }
+
+export function requireAdminAccess(request, response, next) {
+  const role = request.authUser?.role
+  if (role !== 'superadmin' && role !== 'Admin') {
+    response.status(403).json({ message: 'Administrator access required.' })
+    return
+  }
+  next()
+}

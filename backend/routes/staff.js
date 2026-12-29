@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { hashPassword } from '../lib/auth.js'
+import { recordActivity } from '../lib/activityLogger.js'
 import { authenticate, requireStaffManager } from '../middleware/auth.js'
 import { STAFF_PERMISSION_KEYS, STAFF_ROLES, User } from '../models/User.js'
 
@@ -93,7 +94,17 @@ router.post('/', async (request, response) => {
       createSignupCode: normalizedCreateSignupCode,
       permissions: normalizedPermissions,
     })
-    response.status(201).json({ staff: publicStaff(user) })
+    const staffRecord = publicStaff(user)
+    await recordActivity({
+      request,
+      action: 'Created',
+      resource: 'Staff',
+      record: user.name,
+      recordId: user.id,
+      before: null,
+      after: staffRecord,
+    })
+    response.status(201).json({ staff: staffRecord })
   } catch (error) {
     if (hasDuplicateKey(error)) {
       response.status(409).json({ message: 'That email or employee code is already in use.' })
@@ -122,6 +133,13 @@ router.patch('/:id', async (request, response) => {
     return
   }
 
+  const existingUser = await User.findOne({ _id: request.params.id, role: { $in: STAFF_ROLES } })
+  if (!existingUser) {
+    response.status(404).json({ message: 'Staff profile not found.' })
+    return
+  }
+
+  const beforeSnapshot = publicStaff(existingUser)
   const updateFields = { role, active, permissions: normalizedPermissions }
   if (hasCreateSignupCode) {
     updateFields.createSignupCode = createSignupCode
@@ -132,11 +150,17 @@ router.patch('/:id', async (request, response) => {
     { $set: updateFields },
     { returnDocument: 'after', runValidators: true }
   )
-  if (!user) {
-    response.status(404).json({ message: 'Staff profile not found.' })
-    return
-  }
-  response.json({ staff: publicStaff(user) })
+  const afterSnapshot = publicStaff(user)
+  await recordActivity({
+    request,
+    action: 'Updated',
+    resource: 'Staff',
+    record: user.name,
+    recordId: user.id,
+    before: beforeSnapshot,
+    after: afterSnapshot,
+  })
+  response.json({ staff: afterSnapshot })
 })
 
 export default router

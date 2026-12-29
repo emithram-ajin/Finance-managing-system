@@ -1,240 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ModernSelect } from '../../components/ui/ModernSelect'
+import { getActivityLogs, logClientActivity } from '../../services/activityLogService'
 
 const PAGE_SIZE = 20
 
-const INITIAL_EVENTS = [
-  {
-    id: 'evt-1',
-    action: 'Created',
-    record: 'test',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '28 Dec 2026, 10:58 am IST',
-    before: null,
-    after: {
-      id: 'e3a9db5e-b517-497f-8495-9364d99ec4af',
-      kind: 'expense',
-      name: 'test',
-      company: '3f666208-c8c4-48d8-abc5-a22935fdf0a',
-      nameKey: 'test',
-      archived: null,
-      createdAt: '2026-12-28T05:28:39.325Z',
-      createdBy: {
-        value: 'b0d32d1d-6054-454f-8d41-27cdada64bf8',
-        relationTo: 'users',
-      },
-      updatedAt: '2026-12-28T05:28:39.325Z',
-    },
-  },
-  {
-    id: 'evt-2',
-    action: 'Created',
-    record: 'sreenandhana',
-    resource: 'Salespeople & BDOs',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '28 Dec 2026, 10:14 am IST',
-    before: null,
-    after: { name: 'sreenandhana', role: 'BDO', status: 'active' },
-  },
-  {
-    id: 'evt-3',
-    action: 'Created',
-    record: 'sreehari',
-    resource: 'Salespeople & BDOs',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '28 Dec 2026, 10:14 am IST',
-    before: null,
-    after: { name: 'sreehari', role: 'Salesperson', status: 'active' },
-  },
-  {
-    id: 'evt-4',
-    action: 'Created',
-    record: '74920954-a73d-40b6-8bc4-85bfae713ac6',
-    resource: 'Payroll',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '28 Dec 2026, 9:57 am IST',
-    before: null,
-    after: { period: 'Dec 2026', totalNetPay: 45000, currency: 'INR' },
-  },
-  {
-    id: 'evt-5',
-    action: 'Created',
-    record: 'sreehari',
-    resource: 'Staff',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '23 Dec 2026, 10:50 am IST',
-    before: null,
-    after: { name: 'sreehari', department: 'Sales', active: true },
-  },
-  {
-    id: 'evt-6',
-    action: 'Created',
-    record: 'Anusuya T',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '22 Dec 2026, 4:25 pm IST',
-    before: null,
-    after: { kind: 'income', name: 'Anusuya T' },
-  },
-  {
-    id: 'evt-7',
-    action: 'Created',
-    record: 'ESI',
-    resource: 'Categories',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '21 Dec 2026, 12:53 pm IST',
-    before: null,
-    after: { kind: 'expense', name: 'ESI', group: 'employee' },
-  },
-  {
-    id: 'evt-8',
-    action: 'Created',
-    record: 'employee',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '21 Dec 2026, 12:52 pm IST',
-    before: null,
-    after: { kind: 'income', name: 'employee' },
-  },
-  {
-    id: 'evt-9',
-    action: 'Created',
-    record: 'DIRECTORS TRAVEL',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '21 Dec 2026, 10:33 am IST',
-    before: null,
-    after: { kind: 'expense', name: 'DIRECTORS TRAVEL' },
-  },
-  {
-    id: 'evt-10',
-    action: 'Created',
-    record: 'TRAVEL',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '21 Dec 2026, 10:32 am IST',
-    before: null,
-    after: { kind: 'income', name: 'TRAVEL' },
-  },
-  {
-    id: 'evt-11',
-    action: 'Created',
-    record: 'e1cf0636-6d56-4298-a815-cc3f0c80ffd0',
-    resource: 'Bank accounts',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 6:50 pm IST',
-    before: null,
-    after: { bankName: 'South Indian', nickname: 'SIB' },
-  },
-  {
-    id: 'evt-12',
-    action: 'Created',
-    record: '79514cd0-6ff1-445d-8e6b-75b10dc9592c',
-    resource: 'Bank accounts',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 6:49 pm IST',
-    before: null,
-    after: { bankName: 'KOTAK MAHINDHRA', nickname: 'KOTAK' },
-  },
-  {
-    id: 'evt-13',
-    action: 'Created',
-    record: 'f5c7f5a9-624c-4c87-8c29-e2a82f504277',
-    resource: 'Bank accounts',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 6:49 pm IST',
-    before: null,
-    after: { bankName: 'hdfc', nickname: 'HDFC' },
-  },
-  {
-    id: 'evt-14',
-    action: 'Created',
-    record: '9af6fca6-50a5-41d3-a91e-20e023497ca5',
-    resource: 'Day closures',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 6:36 pm IST',
-    before: null,
-    after: { date: '2026-12-19', closingCash: 1000 },
-  },
-  {
-    id: 'evt-15',
-    action: 'Created',
-    record: '7f7a5dce-05e1-4b50-972e-7c0315ce2d0b',
-    resource: 'Cash entries',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:39 pm IST',
-    before: null,
-    after: { type: 'expense', amount: 1000, description: 'uuu' },
-  },
-  {
-    id: 'evt-16',
-    action: 'Created',
-    record: 'Aneesha',
-    resource: 'Categories',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:38 pm IST',
-    before: null,
-    after: { kind: 'expense', name: 'Aneesha', group: 'Anusuya T' },
-  },
-  {
-    id: 'evt-17',
-    action: 'Created',
-    record: 'Anusuya T',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:37 pm IST',
-    before: null,
-    after: { kind: 'expense', name: 'Anusuya T' },
-  },
-  {
-    id: 'evt-18',
-    action: 'Created',
-    record: 'd905a967-694f-4d74-aa29-c62a78512d46',
-    resource: 'Cash entries',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:34 pm IST',
-    before: null,
-    after: { type: 'income', amount: 2000, description: 'opening cash' },
-  },
-  {
-    id: 'evt-19',
-    action: 'Created',
-    record: 'vvvv',
-    resource: 'Categories',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:27 pm IST',
-    before: null,
-    after: { kind: 'income', name: 'vvvv', group: 'Aparna' },
-  },
-  {
-    id: 'evt-20',
-    action: 'Created',
-    record: 'Aparna',
-    resource: 'Category groups',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:27 pm IST',
-    before: null,
-    after: { kind: 'income', name: 'Aparna' },
-  },
-  {
-    id: 'evt-21',
-    action: 'Updated',
-    record: 'test pdf',
-    resource: 'Company settings',
-    userEmail: 'estaenterprises@gmail.com',
-    timestamp: '19 Dec 2026, 5:20 pm IST',
-    before: { invoicePrefix: 'INV-0' },
-    after: { invoicePrefix: 'INV' },
-  },
-]
+const DEFAULT_ACTIONS = ['Created', 'Updated', 'Deleted', 'Login', 'FailedLogin', 'Logout', 'Exported']
 
-const ACTION_OPTIONS = [
-  { value: 'all', label: 'All actions' },
-  { value: 'Created', label: 'Created' },
-  { value: 'Updated', label: 'Updated' },
-  { value: 'Deleted', label: 'Deleted' },
-]
+function formatTimestamp(isoString) {
+  if (!isoString) return '—'
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return String(isoString)
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  }).format(date) + ' IST'
+}
 
 function downloadActivityCSV(rows) {
   const headers = ['Action', 'Record', 'Resource', 'User', 'Timestamp']
@@ -268,37 +53,83 @@ export function ActivityLogPage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [actionFilter, setActionFilter] = useState('all')
   const [resourceFilter, setResourceFilter] = useState('all')
-  const [expandedIds, setExpandedIds] = useState({ 'evt-1': true })
+  const [expandedIds, setExpandedIds] = useState({})
   const [currentPage, setCurrentPage] = useState(1)
 
-  const resourceOptions = useMemo(() => {
-    const unique = Array.from(new Set(INITIAL_EVENTS.map((e) => e.resource)))
-    return [
-      { value: 'all', label: 'All resources' },
-      ...unique.map((r) => ({ value: r, label: r })),
-    ]
+  const [events, setEvents] = useState([])
+  const [totalEvents, setTotalEvents] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [availableResources, setAvailableResources] = useState([])
+  const [availableActions, setAvailableActions] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  const triggerRefresh = useCallback(() => {
+    setIsLoading(true)
+    setRefreshTick((t) => t + 1)
   }, [])
 
-  const filteredEvents = useMemo(() => {
-    const q = appliedSearch.trim().toLowerCase()
-    return INITIAL_EVENTS.filter((evt) => {
-      if (actionFilter !== 'all' && evt.action !== actionFilter) return false
-      if (resourceFilter !== 'all' && evt.resource !== resourceFilter) return false
-      if (q) {
-        const hay = `${evt.record} ${evt.resource} ${evt.userEmail} ${evt.action}`.toLowerCase()
-        if (!hay.includes(q)) return false
-      }
-      return true
+  useEffect(() => {
+    let cancelled = false
+
+    getActivityLogs({
+      page: currentPage,
+      limit: PAGE_SIZE,
+      search: appliedSearch,
+      action: actionFilter,
+      resource: resourceFilter,
     })
-  }, [appliedSearch, actionFilter, resourceFilter])
+      .then((data) => {
+        if (cancelled) return
+        const rows = (data?.events || []).map((evt) => ({
+          ...evt,
+          timestamp: formatTimestamp(evt.timestamp),
+        }))
+        setEvents(rows)
+        setTotalEvents(data?.total ?? rows.length)
+        setTotalPages(data?.totalPages ?? 1)
+        setAvailableResources(data?.resources || [])
+        setAvailableActions(data?.actions || [])
+        setErrorMessage('')
+        if (rows.length > 0) {
+          setExpandedIds((prev) =>
+            Object.keys(prev).length === 0 ? { [rows[0].id]: true } : prev
+          )
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setErrorMessage(error.message || 'Unable to load activity log.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
 
-  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / PAGE_SIZE))
+    return () => {
+      cancelled = true
+    }
+  }, [currentPage, appliedSearch, actionFilter, resourceFilter, refreshTick])
+
+  const actionOptions = useMemo(() => {
+    const merged = Array.from(new Set([...DEFAULT_ACTIONS, ...availableActions]))
+    return [
+      { value: 'all', label: 'All actions' },
+      ...merged.map((a) => ({ value: a, label: a })),
+    ]
+  }, [availableActions])
+
+  const resourceOptions = useMemo(() => {
+    return [
+      { value: 'all', label: 'All resources' },
+      ...availableResources.map((r) => ({ value: r, label: r })),
+    ]
+  }, [availableResources])
+
   const safePage = Math.min(currentPage, totalPages)
-
-  const paginatedEvents = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE
-    return filteredEvents.slice(start, start + PAGE_SIZE)
-  }, [filteredEvents, safePage])
 
   const toggleDetails = (id) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -369,8 +200,36 @@ export function ActivityLogPage() {
 
           <button
             type="button"
+            aria-label="Refresh activity log"
+            onClick={triggerRefresh}
+            disabled={isLoading}
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#d3e2e0] bg-white text-slate-700 transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9] disabled:opacity-50"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={isLoading ? 'animate-spin' : ''} aria-hidden="true">
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             aria-label="Export CSV"
-            onClick={() => downloadActivityCSV(filteredEvents)}
+            onClick={() => {
+              downloadActivityCSV(events)
+              logClientActivity({
+                action: 'Exported',
+                resource: 'Activity log',
+                record: 'activity-log.csv',
+                after: {
+                  exportedRows: events.length,
+                  filters: {
+                    search: appliedSearch || null,
+                    action: actionFilter,
+                    resource: resourceFilter,
+                  },
+                },
+              })
+            }}
             className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#d3e2e0] bg-white text-slate-700 transition-colors hover:border-[#b7d0cd] hover:bg-[#f5faf9]"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -421,7 +280,7 @@ export function ActivityLogPage() {
                   setActionFilter(val)
                   setCurrentPage(1)
                 }}
-                options={ACTION_OPTIONS}
+                options={actionOptions}
               />
               <ModernSelect
                 id="activity-resource-filter"
@@ -447,18 +306,28 @@ export function ActivityLogPage() {
         </div>
       </div>
 
+      {errorMessage && (
+        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {errorMessage}
+        </div>
+      )}
+
       <div className="mt-4 overflow-hidden rounded-[20px] border border-[#e3eceb] bg-white shadow-[0_4px_20px_rgba(15,23,42,0.04)]">
         <div className="border-b border-[#edf3f2] px-6 py-3.5 text-[12.5px] font-medium text-slate-500">
-          {filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'}
+          {totalEvents} {totalEvents === 1 ? 'event' : 'events'}
         </div>
 
-        {paginatedEvents.length === 0 ? (
+        {isLoading && events.length === 0 ? (
+          <div className="px-6 py-10 text-center text-sm text-slate-500">
+            Loading activity log...
+          </div>
+        ) : events.length === 0 ? (
           <div className="px-6 py-10 text-center text-sm text-slate-500">
             No activity events match your filters.
           </div>
         ) : (
           <div className="divide-y divide-[#edf3f2]">
-            {paginatedEvents.map((evt) => {
+            {events.map((evt) => {
               const isExpanded = Boolean(expandedIds[evt.id])
               return (
                 <div key={evt.id} className="px-6 py-4">
@@ -546,9 +415,9 @@ export function ActivityLogPage() {
         </div>
 
         <span className="text-[12.5px] text-slate-500">
-          Showing {filteredEvents.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}–
-          {Math.min(safePage * PAGE_SIZE, filteredEvents.length)} of{' '}
-          {filteredEvents.length}
+          Showing {totalEvents === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}–
+          {Math.min(safePage * PAGE_SIZE, totalEvents)} of{' '}
+          {totalEvents}
         </span>
       </div>
     </section>
