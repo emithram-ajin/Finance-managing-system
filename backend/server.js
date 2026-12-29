@@ -4,6 +4,8 @@ import express from 'express'
 import { connectDB } from './config/db.js'
 import activityLogsRouter from './routes/activityLogs.js'
 import authRouter from './routes/auth.js'
+import bankAccountsRouter from './routes/bankAccounts.js'
+import companySettingsRouter from './routes/companySettings.js'
 import staffRouter from './routes/staff.js'
 
 const app = express()
@@ -17,6 +19,8 @@ app.use(express.json({ limit: '10kb' }))
 app.use('/api/auth', authRouter)
 app.use('/api/staff', staffRouter)
 app.use('/api/activity-logs', activityLogsRouter)
+app.use('/api/company-settings', companySettingsRouter)
+app.use('/api/bank-accounts', bankAccountsRouter)
 
 app.use((error, request, response, next) => {
   console.error('API request failed:', error)
