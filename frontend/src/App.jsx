@@ -26,6 +26,7 @@ import Notes from './pages/Finance/Notes'
 import StaffRoles from './pages/People/StaffAndRoles/StaffRoles'
 import OnBoardStaff from './pages/People/StaffAndRoles/OnBoardStaff'
 import Permissions from './pages/People/StaffAndRoles/Permissions'
+import StaffPayroll from './pages/People/Staffpayroll/StaffPayroll'
 
 const INITIAL_INCOME_ENTRIES = [
   {
@@ -354,6 +355,8 @@ function AppShell() {
           />
         )
       }
+      case '/people/payroll':
+        return <StaffPayroll staffList={staffList} />
       case '/admin/company-settings':
         return <CompanySettingsPage />
       case '/admin/bank-accounts':
