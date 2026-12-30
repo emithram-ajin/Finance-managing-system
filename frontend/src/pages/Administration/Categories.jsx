@@ -1,5 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ModernSelect } from '../../components/ui/ModernSelect'
+import { sweetAlert } from '../../components/common/SweetAlert'
+import {
+  createCategory,
+  createCategoryGroup,
+  deleteCategory,
+  deleteCategoryGroup,
+  getCategories,
+  updateCategory,
+  updateCategoryGroup,
+} from '../../services/categoryService'
 
 const STORAGE_KEY = 'ledgerline_categories_v1'
 
@@ -207,8 +217,27 @@ export function CategoriesPage() {
   const [modalGroupId, setModalGroupId] = useState('')
   const [modalSubcategories, setModalSubcategories] = useState([])
   const [modalError, setModalError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
 
   const groups = data[activeTab] || []
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const remote = await getCategories()
+        if (active && remote) {
+          setData(remote)
+          saveCategoriesData(remote)
+        }
+      } catch {
+        // Keep cached/default categories if API is unavailable
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const updateGroups = (updater) => {
     setData((prev) => {
@@ -244,21 +273,59 @@ export function CategoriesPage() {
     setModalError('')
   }
 
-  const handleDeleteGroup = (groupId) => {
-    updateGroups((list) => list.filter((g) => g.id !== groupId))
-  }
-
-  const handleDeleteCategory = (groupId, categoryId) => {
-    updateGroups((list) =>
-      list.map((g) =>
-        g.id === groupId
-          ? { ...g, categories: g.categories.filter((c) => c.id !== categoryId) }
-          : g
-      )
+  const handleDeleteGroup = async (groupId) => {
+    const target = groups.find((g) => g.id === groupId)
+    const { isConfirmed } = await sweetAlert.confirm(
+      'Delete group?',
+      `Delete "${target?.name || 'this group'}" and all categories inside it?`,
+      'Delete'
     )
+    if (!isConfirmed) return
+
+    try {
+      await deleteCategoryGroup(groupId)
+      updateGroups((list) => list.filter((g) => g.id !== groupId))
+      await sweetAlert.success('Deleted', `${target?.name || 'Group'} removed.`)
+    } catch (err) {
+      await sweetAlert.error('Delete failed', err?.message || 'Unable to delete group.')
+    }
   }
 
-  const handleModalSubmit = (e) => {
+  const handleDeleteCategory = async (groupId, categoryId) => {
+    const group = groups.find((g) => g.id === groupId)
+    const cat = group?.categories.find((c) => c.id === categoryId)
+    const { isConfirmed } = await sweetAlert.confirm(
+      'Delete category?',
+      `Delete "${cat?.name || 'this category'}"?`,
+      'Delete'
+    )
+    if (!isConfirmed) return
+
+    try {
+      const updatedGroup = await deleteCategory(groupId, categoryId)
+      if (updatedGroup) {
+        updateGroups((list) =>
+          list.map((g) => (g.id === groupId ? updatedGroup : g))
+        )
+      } else {
+        updateGroups((list) =>
+          list.map((g) =>
+            g.id === groupId
+              ? { ...g, categories: g.categories.filter((c) => c.id !== categoryId) }
+              : g
+          )
+        )
+      }
+      await sweetAlert.success('Deleted', `${cat?.name || 'Category'} removed.`)
+    } catch (err) {
+      await sweetAlert.error(
+        'Delete failed',
+        err?.message || 'Unable to delete category.'
+      )
+    }
+  }
+
+  const handleModalSubmit = async (e) => {
     e.preventDefault()
     const name = inputPrimary.trim()
     if (!name) {
@@ -270,80 +337,68 @@ export function CategoriesPage() {
       .map((s) => s.trim())
       .filter(Boolean)
 
-    if (modal.type === 'add-group') {
-      const newGroup = {
-        id: `grp-${Date.now()}`,
-        name,
-        isUngrouped: false,
-        categories: [],
-      }
-      updateGroups((list) => {
-        const ungroupedIdx = list.findIndex((g) => g.isUngrouped)
-        if (ungroupedIdx === -1) return [...list, newGroup]
-        const copy = [...list]
-        copy.splice(ungroupedIdx, 0, newGroup)
-        return copy
-      })
-      setExpandedGroups((prev) => ({ ...prev, [newGroup.id]: true }))
-    } else if (modal.type === 'edit-group') {
-      updateGroups((list) =>
-        list.map((g) => (g.id === modal.groupId ? { ...g, name } : g))
-      )
-    } else if (modal.type === 'add-category') {
-      const targetGroupId = modalGroupId || modal.groupId
-      const newCat = {
-        id: `cat-${Date.now()}`,
-        name,
-        subcategories: parsedSubs,
-      }
-      updateGroups((list) =>
-        list.map((g) =>
-          g.id === targetGroupId
-            ? { ...g, categories: [...g.categories, newCat] }
-            : g
-        )
-      )
-      setExpandedGroups((prev) => ({ ...prev, [targetGroupId]: true }))
-    } else if (modal.type === 'edit-category') {
-      const targetGroupId = modalGroupId || modal.groupId
-      updateGroups((list) => {
-        if (targetGroupId === modal.groupId) {
-          return list.map((g) =>
-            g.id === modal.groupId
-              ? {
-                  ...g,
-                  categories: g.categories.map((c) =>
-                    c.id === modal.categoryId
-                      ? { ...c, name, subcategories: parsedSubs }
-                      : c
-                  ),
-                }
-              : g
-          )
+    setIsSaving(true)
+    setModalError('')
+    try {
+      if (modal.type === 'add-group') {
+        const created = await createCategoryGroup({ kind: activeTab, name })
+        const newGroup = created || {
+          id: `grp-${Date.now()}`,
+          name,
+          isUngrouped: false,
+          categories: [],
         }
-        return list.map((g) => {
-          if (g.id === modal.groupId) {
-            return {
-              ...g,
-              categories: g.categories.filter((c) => c.id !== modal.categoryId),
-            }
-          }
-          if (g.id === targetGroupId) {
-            return {
-              ...g,
-              categories: [
-                ...g.categories,
-                { id: modal.categoryId, name, subcategories: parsedSubs },
-              ],
-            }
-          }
-          return g
+        updateGroups((list) => {
+          const ungroupedIdx = list.findIndex((g) => g.isUngrouped)
+          if (ungroupedIdx === -1) return [...list, newGroup]
+          const copy = [...list]
+          copy.splice(ungroupedIdx, 0, newGroup)
+          return copy
         })
-      })
-      setExpandedGroups((prev) => ({ ...prev, [targetGroupId]: true }))
+        setExpandedGroups((prev) => ({ ...prev, [newGroup.id]: true }))
+        closeModal()
+        await sweetAlert.success('Saved', `Group "${newGroup.name}" created.`)
+      } else if (modal.type === 'edit-group') {
+        const updated = await updateCategoryGroup(modal.groupId, { name })
+        updateGroups((list) =>
+          list.map((g) =>
+            g.id === modal.groupId ? updated || { ...g, name } : g
+          )
+        )
+        closeModal()
+        await sweetAlert.success('Updated', `Group renamed to "${name}".`)
+      } else if (modal.type === 'add-category') {
+        const targetGroupId = modalGroupId || modal.groupId
+        const updatedGroup = await createCategory(targetGroupId, {
+          name,
+          subcategories: parsedSubs,
+        })
+        updateGroups((list) =>
+          list.map((g) => (g.id === targetGroupId && updatedGroup ? updatedGroup : g))
+        )
+        setExpandedGroups((prev) => ({ ...prev, [targetGroupId]: true }))
+        closeModal()
+        await sweetAlert.success('Saved', `Category "${name}" added.`)
+      } else if (modal.type === 'edit-category') {
+        const targetGroupId = modalGroupId || modal.groupId
+        const updatedGroups = await updateCategory(modal.groupId, modal.categoryId, {
+          name,
+          subcategories: parsedSubs,
+          targetGroupId,
+        })
+        if (updatedGroups.length > 0) {
+          const byId = new Map(updatedGroups.map((g) => [g.id, g]))
+          updateGroups((list) => list.map((g) => byId.get(g.id) || g))
+        }
+        setExpandedGroups((prev) => ({ ...prev, [targetGroupId]: true }))
+        closeModal()
+        await sweetAlert.success('Updated', `Category "${name}" updated.`)
+      }
+    } catch (err) {
+      setModalError(err?.message || 'Unable to save changes.')
+    } finally {
+      setIsSaving(false)
     }
-
-    closeModal()
   }
 
   return (
@@ -700,9 +755,10 @@ export function CategoriesPage() {
                   <div className="pt-1">
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-[13.5px] font-semibold text-[#0b2e2c] shadow-xs hover:brightness-97"
+                      disabled={isSaving}
+                      className="cursor-pointer rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2.5 text-[13.5px] font-semibold text-[#0b2e2c] shadow-xs hover:brightness-97 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Save category
+                      {isSaving ? 'Saving...' : 'Save category'}
                     </button>
                   </div>
                 </>
@@ -742,9 +798,10 @@ export function CategoriesPage() {
                     </button>
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2 text-[13px] font-semibold text-[#0b2e2c] shadow-xs hover:brightness-97"
+                      disabled={isSaving}
+                      className="cursor-pointer rounded-full border border-[#0f766e] bg-[linear-gradient(135deg,#90d5d0,#67bdb7)] px-5 py-2 text-[13px] font-semibold text-[#0b2e2c] shadow-xs hover:brightness-97 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Save group
+                      {isSaving ? 'Saving...' : 'Save group'}
                     </button>
                   </div>
                 </>
