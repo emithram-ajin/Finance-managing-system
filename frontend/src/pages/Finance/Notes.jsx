@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { createNote, getNotes, toggleNotePin } from '../../services/api'
 
 const SHORT_MONTHS = [
   'Jan',
@@ -20,37 +21,89 @@ function formatTodayLabel() {
   return `${String(now.getDate()).padStart(2, '0')} ${SHORT_MONTHS[now.getMonth()]} ${now.getFullYear()}`
 }
 
-export default function Notes({ notes = [], onAddNote, onTogglePin }) {
+export default function Notes() {
+  const [notes, setNotes] = useState([])
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [pinToTop, setPinToTop] = useState(false)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    let cancelled = false
+    getNotes()
+      .then((serverNotes) => {
+        if (!cancelled && Array.isArray(serverNotes)) {
+          setNotes(serverNotes)
+        }
+      })
+      .catch(() => {
+        // Keep empty/local state when backend/DB is unavailable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const sortedNotes = useMemo(() => {
-    return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    return [...notes]
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+        if (pinDiff !== 0) return pinDiff
+        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0
+        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0
+        return bTime - aTime
+      })
+      .slice(0, 5)
   }, [notes])
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!body.trim()) {
       setError('Please enter a note before saving.')
       return
     }
 
-    if (onAddNote) {
-      onAddNote({
-        id: `note-${Date.now()}`,
-        title: title.trim() || 'Untitled note',
-        date: formatTodayLabel(),
-        body: body.trim(),
-        pinned: pinToTop,
-      })
+    const payload = {
+      title: title.trim() || 'Untitled note',
+      body: body.trim(),
+      pinned: pinToTop,
+    }
+
+    try {
+      const saved = await createNote(payload)
+      if (saved) {
+        setNotes((prev) => [saved, ...prev])
+      }
+    } catch {
+      setNotes((prev) => [
+        {
+          id: `note-${Date.now()}`,
+          ...payload,
+          date: formatTodayLabel(),
+        },
+        ...prev,
+      ])
     }
 
     setTitle('')
     setBody('')
     setPinToTop(false)
     setError('')
+  }
+
+  const handleTogglePin = async (noteId) => {
+    try {
+      const updated = await toggleNotePin(noteId)
+      if (updated) {
+        setNotes((prev) => prev.map((n) => (n.id === noteId ? updated : n)))
+        return
+      }
+    } catch {
+      // Fallback to local toggle when backend/DB is unavailable
+    }
+    setNotes((prev) =>
+      prev.map((n) => (n.id === noteId ? { ...n, pinned: !n.pinned } : n))
+    )
   }
 
   return (
@@ -166,9 +219,7 @@ export default function Notes({ notes = [], onAddNote, onTogglePin }) {
                 <button
                   type="button"
                   className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-4 text-[13px] font-semibold text-[#063d38] transition-all hover:brightness-97"
-                  onClick={() => {
-                    if (onTogglePin) onTogglePin(note.id)
-                  }}
+                  onClick={() => handleTogglePin(note.id)}
                 >
                   {note.pinned ? 'Unpin' : 'Pin'}
                 </button>

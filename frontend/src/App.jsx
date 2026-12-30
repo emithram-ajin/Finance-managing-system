@@ -73,16 +73,6 @@ const INITIAL_EXPENSE_ENTRIES = [
   },
 ]
 
-const INITIAL_NOTES = [
-  {
-    id: 'note-1',
-    title: 'jjj',
-    date: '23 Dec 2026',
-    body: 'nn',
-    pinned: false,
-  },
-]
-
 const ACTIVE_PATH_STORAGE_KEY = 'ledgerline_active_path_v1'
 
 function getInitialPath() {
@@ -104,7 +94,6 @@ function AppShell() {
   const [activePath, setActivePathState] = useState(getInitialPath)
   const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
   const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
-  const [notes, setNotes] = useState(INITIAL_NOTES)
   const [staffList, setStaffList] = useState([])
   const [staffLoading, setStaffLoading] = useState(false)
   const [staffError, setStaffError] = useState('')
@@ -202,16 +191,6 @@ function AppShell() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  const handleAddNote = (newNote) => {
-    setNotes((prev) => [newNote, ...prev])
-  }
-
-  const handleTogglePin = (noteId) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === noteId ? { ...n, pinned: !n.pinned } : n))
-    )
-  }
-
   const handleAddIncome = (newEntry) => {
     setIncomeEntries((prev) => [newEntry, ...prev])
   }
@@ -295,22 +274,9 @@ function AppShell() {
           />
         )
       case '/finance/calculator':
-        return (
-          <Calculator
-            notes={notes}
-            onAddNote={handleAddNote}
-            onTogglePin={handleTogglePin}
-            onNavigate={setActivePath}
-          />
-        )
+        return <Calculator onNavigate={setActivePath} />
       case '/finance/notes':
-        return (
-          <Notes
-            notes={notes}
-            onAddNote={handleAddNote}
-            onTogglePin={handleTogglePin}
-          />
-        )
+        return <Notes />
       case '/sales/invoices':
         return <InvoicesPage onNavigate={setActivePath} />
       case '/sales/quotations':

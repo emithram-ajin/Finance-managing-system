@@ -6,6 +6,7 @@ import activityLogsRouter from './routes/activityLogs.js'
 import authRouter from './routes/auth.js'
 import bankAccountsRouter from './routes/bankAccounts.js'
 import companySettingsRouter from './routes/companySettings.js'
+import notesRouter from './routes/notes.js'
 import staffRouter from './routes/staff.js'
 
 const app = express()
@@ -21,6 +22,7 @@ app.use('/api/staff', staffRouter)
 app.use('/api/activity-logs', activityLogsRouter)
 app.use('/api/company-settings', companySettingsRouter)
 app.use('/api/bank-accounts', bankAccountsRouter)
+app.use('/api/notes', notesRouter)
 
 app.use((error, request, response, next) => {
   console.error('API request failed:', error)
