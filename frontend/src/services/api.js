@@ -57,4 +57,44 @@ export const deleteNote = async (id) => {
   }
 }
 
+export const getBdos = async () => {
+  try {
+    const response = await api.get('/api/bdos')
+    return response.data?.bdos || []
+  } catch (error) {
+    console.error('Error fetching BDOs:', error.response?.data || error.message)
+    throw toApiError(error, 'Unable to load salespeople & BDOs.')
+  }
+}
+
+export const createBdo = async (bdoData) => {
+  try {
+    const response = await api.post('/api/bdos', bdoData)
+    return response.data?.bdo
+  } catch (error) {
+    console.error('Error creating BDO:', error.response?.data || error.message)
+    throw toApiError(error, 'Failed to save salesperson / BDO.')
+  }
+}
+
+export const updateBdo = async (id, bdoData) => {
+  try {
+    const response = await api.put(`/api/bdos/${id}`, bdoData)
+    return response.data?.bdo
+  } catch (error) {
+    console.error('Error updating BDO:', error.response?.data || error.message)
+    throw toApiError(error, 'Failed to update salesperson / BDO.')
+  }
+}
+
+export const deleteBdo = async (id) => {
+  try {
+    const response = await api.delete(`/api/bdos/${id}`)
+    return response.data
+  } catch (error) {
+    console.error('Error deleting BDO:', error.response?.data || error.message)
+    throw toApiError(error, 'Failed to delete salesperson / BDO.')
+  }
+}
+
 export default api

@@ -98,10 +98,6 @@ function AppShell() {
   const [staffLoading, setStaffLoading] = useState(false)
   const [staffError, setStaffError] = useState('')
   const [selectedStaffId, setSelectedStaffId] = useState(null)
-  const [salespeople, setSalespeople] = useState([
-    { id: 'sp-1', name: 'sreehari', bdoCode: 'DWILL23', territory: 'dhyr' },
-    { id: 'sp-2', name: 'sreenandhana', bdoCode: 'C112BRE', territory: 'dhyr' },
-  ])
 
   useEffect(() => {
     if (!isAuthenticated || !canManageStaff) return
@@ -160,16 +156,6 @@ function AppShell() {
       prev.map((m) => (m.id === staffId ? updated : m))
     )
     return updated
-  }
-
-  const handleAddSalesperson = (person) => {
-    setSalespeople((prev) => [...prev, person])
-  }
-
-  const handleUpdateSalesperson = (personId, updates) => {
-    setSalespeople((prev) =>
-      prev.map((p) => (p.id === personId ? { ...p, ...updates } : p))
-    )
   }
 
   const setActivePath = (nextPath) => {
@@ -295,9 +281,6 @@ function AppShell() {
             staffList={visibleStaffList}
             staffLoading={visibleStaffLoading}
             staffError={visibleStaffError}
-            salespeople={salespeople}
-            onAddSalesperson={handleAddSalesperson}
-            onUpdateSalesperson={handleUpdateSalesperson}
             onManageAccess={handleManageAccess}
             onNavigate={setActivePath}
           />
