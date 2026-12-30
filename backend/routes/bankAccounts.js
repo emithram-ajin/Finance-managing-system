@@ -128,6 +128,7 @@ router.put('/:id', authenticate, requireAdminAccess, async (request, response) =
       message: 'A bank account with this name and nickname already exists.',
     })
     return
+    
   }
 
   const updated = await BankAccount.findOneAndUpdate(
