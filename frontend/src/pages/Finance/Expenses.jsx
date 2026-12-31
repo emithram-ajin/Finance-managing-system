@@ -70,6 +70,7 @@ export default function Expenses({
     incomeEntries = [],
     onImportEntries,
     onNavigate,
+    canRecord = true,
 }) {
     const [showExport, setShowExport] = useState(false)
     const [showImport, setShowImport] = useState(false)
@@ -380,28 +381,30 @@ export default function Expenses({
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                        type="button"
-                        className="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-[#e3eceb] bg-white px-[18px] text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:border-[#d3e2e0] hover:bg-[#f5faf9]"
-                        onClick={() => {
-                            if (onNavigate) onNavigate('/finance/expenses/refund')
-                        }}
-                    >
-                        Expense refund
-                    </button>
+                {canRecord && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                            type="button"
+                            className="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-[#e3eceb] bg-white px-[18px] text-sm font-semibold text-slate-900 shadow-xs transition-colors hover:border-[#d3e2e0] hover:bg-[#f5faf9]"
+                            onClick={() => {
+                                if (onNavigate) onNavigate('/finance/expenses/refund')
+                            }}
+                        >
+                            Expense refund
+                        </button>
 
-                    <button
-                        type="button"
-                        className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-5 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97"
-                        onClick={() => {
-                            if (onNavigate) onNavigate('/finance/expenses/add')
-                        }}
-                    >
-                        <span aria-hidden="true">+</span>
-                        <span>Add expense</span>
-                    </button>
-                </div>
+                        <button
+                            type="button"
+                            className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-5 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97"
+                            onClick={() => {
+                                if (onNavigate) onNavigate('/finance/expenses/add')
+                            }}
+                        >
+                            <span aria-hidden="true">+</span>
+                            <span>Add expense</span>
+                        </button>
+                    </div>
+                )}
             </header>
 
             {/* Export & Import Card */}

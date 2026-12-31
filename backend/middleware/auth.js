@@ -56,10 +56,10 @@ export function requireAdminAccess(request, response, next) {
 
 export function requireFinanceAccess(request, response, next) {
   const user = request.authUser
-  const isAdmin = user?.role === 'superadmin' || user?.role === 'Admin'
+  const isSuperadmin = user?.role === 'superadmin'
   const canRecordFinance = Boolean(user?.permissions?.recordIncomeExpenses)
 
-  if (!isAdmin && !canRecordFinance) {
+  if (!isSuperadmin && !canRecordFinance) {
     response.status(403).json({
       message: 'Income and expense permission required.',
     })

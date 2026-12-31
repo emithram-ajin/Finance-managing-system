@@ -65,7 +65,7 @@ function normalizeCSVDate(raw) {
   return ''
 }
 
-export default function Income({ entries = [], onImportEntries, onNavigate }) {
+export default function Income({ entries = [], onImportEntries, onNavigate, canRecord = true }) {
   const [showExport, setShowExport] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [showCsvHelp, setShowCsvHelp] = useState(false)
@@ -353,16 +353,18 @@ export default function Income({ entries = [], onImportEntries, onNavigate }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-5 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97"
-          onClick={() => {
-            if (onNavigate) onNavigate('/finance/income/add')
-          }}
-        >
-          <span aria-hidden="true">+</span>
-          <span>Add income</span>
-        </button>
+        {canRecord && (
+          <button
+            type="button"
+            className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-5 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97"
+            onClick={() => {
+              if (onNavigate) onNavigate('/finance/income/add')
+            }}
+          >
+            <span aria-hidden="true">+</span>
+            <span>Add income</span>
+          </button>
+        )}
       </header>
 
       {/* Export & Import Card */}

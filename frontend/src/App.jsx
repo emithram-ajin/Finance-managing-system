@@ -74,6 +74,15 @@ const INITIAL_EXPENSE_ENTRIES = [
 ]
 
 const ACTIVE_PATH_STORAGE_KEY = 'ledgerline_active_path_v1'
+const SELECTED_STAFF_STORAGE_KEY = 'ledgerline_selected_staff_id_v1'
+
+function getInitialSelectedStaffId() {
+  try {
+    return window.sessionStorage.getItem(SELECTED_STAFF_STORAGE_KEY) || null
+  } catch {
+    return null
+  }
+}
 
 function getInitialPath() {
   const path = window.location.pathname
@@ -90,14 +99,15 @@ function getInitialPath() {
 }
 
 function AppShell() {
-  const { isAuthenticated, isAuthLoading, role, canManageStaff } = useAuth()
+  const { isAuthenticated, isAuthLoading, role, canManageStaff, hasPermission } = useAuth()
+  const canRecordFinance = hasPermission('recordIncomeExpenses')
   const [activePath, setActivePathState] = useState(getInitialPath)
   const [incomeEntries, setIncomeEntries] = useState(INITIAL_INCOME_ENTRIES)
   const [expenseEntries, setExpenseEntries] = useState(INITIAL_EXPENSE_ENTRIES)
   const [staffList, setStaffList] = useState([])
   const [staffLoading, setStaffLoading] = useState(false)
   const [staffError, setStaffError] = useState('')
-  const [selectedStaffId, setSelectedStaffId] = useState(null)
+  const [selectedStaffId, setSelectedStaffId] = useState(getInitialSelectedStaffId)
 
   useEffect(() => {
     if (!isAuthenticated || !canManageStaff) return
@@ -112,9 +122,20 @@ function AppShell() {
         if (cancelled) return
         const loaded = data?.staff ?? []
         setStaffList(loaded)
-        setSelectedStaffId((prev) =>
-          prev && loaded.some((m) => m.id === prev) ? prev : loaded[0]?.id ?? null
-        )
+        setSelectedStaffId((prev) => {
+          const nextId =
+            prev && loaded.some((m) => m.id === prev) ? prev : loaded[0]?.id ?? null
+          try {
+            if (nextId) {
+              window.sessionStorage.setItem(SELECTED_STAFF_STORAGE_KEY, nextId)
+            } else {
+              window.sessionStorage.removeItem(SELECTED_STAFF_STORAGE_KEY)
+            }
+          } catch {
+            // Ignore storage errors
+          }
+          return nextId
+        })
       } catch (err) {
         if (cancelled) return
         setStaffError(err.message || 'Unable to load staff directory.')
@@ -145,6 +166,11 @@ function AppShell() {
   }
 
   const handleManageAccess = (staffId) => {
+    try {
+      window.sessionStorage.setItem(SELECTED_STAFF_STORAGE_KEY, staffId)
+    } catch {
+      // Ignore storage errors
+    }
     setSelectedStaffId(staffId)
     setActivePath('/people/staff-roles/permissions')
   }
@@ -196,11 +222,19 @@ function AppShell() {
   const isStaffRoute = activePath.startsWith('/people/staff-roles')
   const isAdminOnlyRoute =
     activePath.startsWith('/people/') || activePath.startsWith('/admin/')
+  const isFinanceWriteRoute =
+    activePath === '/finance/income/add' ||
+    activePath === '/finance/expenses/add' ||
+    activePath === '/finance/expenses/refund'
   const effectivePath =
     (role !== ROLES.ADMIN && isAdminOnlyRoute) ||
       (isStaffRoute && !canManageStaff)
       ? '/overview'
-      : activePath
+      : isFinanceWriteRoute && !canRecordFinance
+        ? activePath.startsWith('/finance/income')
+          ? '/finance/income'
+          : '/finance/expenses'
+        : activePath
 
   const renderPage = () => {
     switch (effectivePath) {
@@ -218,6 +252,7 @@ function AppShell() {
             entries={incomeEntries}
             onImportEntries={handleImportIncome}
             onNavigate={setActivePath}
+            canRecord={canRecordFinance}
           />
         )
       case '/finance/income/add':
@@ -234,6 +269,7 @@ function AppShell() {
             incomeEntries={incomeEntries}
             onImportEntries={handleImportExpenses}
             onNavigate={setActivePath}
+            canRecord={canRecordFinance}
           />
         )
       case '/finance/expenses/add':
