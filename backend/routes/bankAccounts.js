@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { recordActivity } from '../lib/activityLogger.js'
-import { authenticate, requireAdminAccess } from '../middleware/auth.js'
+import { authenticate, requireAdminAccess, requireFinanceAccess } from '../middleware/auth.js'
 import { BankAccount } from '../models/BankAccount.js'
 
 const router = Router()
@@ -41,7 +41,7 @@ async function hasDuplicateAccount({ bankName, nickname, excludeId = null }) {
   )
 }
 
-router.get('/', authenticate, requireAdminAccess, async (request, response) => {
+router.get('/', authenticate, requireFinanceAccess, async (request, response) => {
   if (mongoose.connection.readyState !== 1) {
     response.status(503).json({
       message: 'Bank accounts are unavailable until the database is connected.',

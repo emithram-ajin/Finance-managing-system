@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { recordActivity } from '../lib/activityLogger.js'
-import { authenticate, requireAdminAccess } from '../middleware/auth.js'
+import { authenticate, requireAdminAccess, requireFinanceAccess } from '../middleware/auth.js'
 import { CATEGORY_KINDS, CategoryGroup } from '../models/CategoryGroup.js'
 
 const router = Router()
@@ -120,7 +120,7 @@ function ensureConnected(response) {
   return true
 }
 
-router.get('/', authenticate, requireAdminAccess, async (request, response) => {
+router.get('/', authenticate, requireFinanceAccess, async (request, response) => {
   if (!ensureConnected(response)) return
 
   await ensureUngroupedGroups(request.authUser?._id)

@@ -6,11 +6,11 @@ import {
   listExpenseRefunds,
   updateExpenseRefund,
 } from '../controllers/expenseRefundController.js'
-import { authenticate, requireAdminAccess } from '../middleware/auth.js'
+import { authenticate, requireFinanceAccess } from '../middleware/auth.js'
 
 const router = Router()
 
-router.use(authenticate, requireAdminAccess)
+router.use(authenticate, requireFinanceAccess)
 
 router.get('/', listExpenseRefunds)
 router.get('/:id', getExpenseRefund)

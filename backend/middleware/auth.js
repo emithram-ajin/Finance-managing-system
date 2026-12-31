@@ -53,3 +53,17 @@ export function requireAdminAccess(request, response, next) {
   }
   next()
 }
+
+export function requireFinanceAccess(request, response, next) {
+  const user = request.authUser
+  const isAdmin = user?.role === 'superadmin' || user?.role === 'Admin'
+  const canRecordFinance = Boolean(user?.permissions?.recordIncomeExpenses)
+
+  if (!isAdmin && !canRecordFinance) {
+    response.status(403).json({
+      message: 'Income and expense permission required.',
+    })
+    return
+  }
+  next()
+}
