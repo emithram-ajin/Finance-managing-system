@@ -10,7 +10,8 @@ const categoryItemSchema = new mongoose.Schema(
       trim: true,
     },
     subcategories: {
-      type: [String],
+      // Mixed entries support existing string values while categories migrate to ID-backed entries.
+      type: [mongoose.Schema.Types.Mixed],
       default: [],
     },
   },

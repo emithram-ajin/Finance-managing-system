@@ -8,6 +8,9 @@ import bankAccountsRouter from './routes/bankAccounts.js'
 import bdosRouter from './routes/bdos.js'
 import categoriesRouter from './routes/categories.js'
 import companySettingsRouter from './routes/companySettings.js'
+import expensesRouter from './routes/expenses.js'
+import expenseRefundsRouter from './routes/expenseRefunds.js'
+import incomesRouter from './routes/incomes.js'
 import notesRouter from './routes/notes.js'
 import staffRouter from './routes/staff.js'
 
@@ -26,6 +29,9 @@ app.use('/api/company-settings', companySettingsRouter)
 app.use('/api/bank-accounts', bankAccountsRouter)
 app.use('/api/bdos', bdosRouter)
 app.use('/api/categories', categoriesRouter)
+app.use('/api/expenses', expensesRouter)
+app.use('/api/expense-refunds', expenseRefundsRouter)
+app.use('/api/incomes', incomesRouter)
 app.use('/api/notes', notesRouter)
 
 app.use((error, request, response, next) => {

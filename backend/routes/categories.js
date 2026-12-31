@@ -15,24 +15,77 @@ function formatGroup(doc) {
     categories: (doc.categories || []).map((cat) => ({
       id: String(cat._id),
       name: cat.name,
-      subcategories: Array.isArray(cat.subcategories) ? cat.subcategories : [],
+      subcategories: (Array.isArray(cat.subcategories) ? cat.subcategories : [])
+        .map((item) => (typeof item === 'string' ? item : item?.name))
+        .filter((name) => typeof name === 'string'),
+      subcategoryItems: (Array.isArray(cat.subcategories) ? cat.subcategories : [])
+        .filter((item) => item && typeof item === 'object')
+        .map((item) => ({ id: String(item._id), name: item.name })),
     })),
   }
 }
 
-function normalizeSubcategories(raw) {
+function ensureSubcategoryIds(group) {
+  let changed = false
+  for (const category of group.categories || []) {
+    const subcategories = Array.isArray(category.subcategories)
+      ? category.subcategories
+      : []
+    const normalized = subcategories
+      .map((item) => {
+        const name = typeof item === 'string' ? item.trim() : item?.name?.trim()
+        if (!name) return null
+        if (item && typeof item === 'object' && mongoose.isValidObjectId(item._id)) {
+          if (item._id instanceof mongoose.Types.ObjectId) return item
+          changed = true
+          return { _id: new mongoose.Types.ObjectId(item._id), name }
+        }
+        changed = true
+        return { _id: new mongoose.Types.ObjectId(), name }
+      })
+      .filter(Boolean)
+
+    if (
+      normalized.length !== subcategories.length ||
+      normalized.some((item, index) => item !== subcategories[index])
+    ) {
+      category.subcategories = normalized
+      changed = true
+    }
+  }
+  return changed
+}
+
+function normalizeSubcategories(raw, existing = []) {
   if (!Array.isArray(raw)) return []
   const seen = new Set()
   const result = []
   for (const item of raw) {
-    const trimmed = typeof item === 'string' ? item.trim() : ''
+    const trimmed = typeof item === 'string' ? item.trim() : item?.name?.trim() || ''
     if (!trimmed) continue
     const key = trimmed.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
-    result.push(trimmed)
+    const old = existing.find(
+      (entry) =>
+        (typeof entry === 'string' ? entry : entry?.name)?.toLowerCase() === key
+    )
+    result.push({
+      _id:
+        old?._id ||
+        (mongoose.isValidObjectId(item?._id)
+          ? item._id
+          : new mongoose.Types.ObjectId()),
+      name: trimmed,
+    })
   }
   return result
+}
+
+function subcategoryNames(subcategories) {
+  return (Array.isArray(subcategories) ? subcategories : [])
+    .map((item) => (typeof item === 'string' ? item : item?.name))
+    .filter((name) => typeof name === 'string')
 }
 
 function sortGroups(groups) {
@@ -71,7 +124,13 @@ router.get('/', authenticate, requireAdminAccess, async (request, response) => {
   if (!ensureConnected(response)) return
 
   await ensureUngroupedGroups(request.authUser?._id)
-  const docs = await CategoryGroup.find({}).sort({ createdAt: 1 }).lean()
+  const docs = await CategoryGroup.find({}).sort({ createdAt: 1 })
+  for (const doc of docs) {
+    if (ensureSubcategoryIds(doc)) {
+      doc.markModified('categories')
+      await doc.save()
+    }
+  }
 
   const income = sortGroups(docs.filter((d) => d.kind === 'income')).map(formatGroup)
   const expenses = sortGroups(docs.filter((d) => d.kind === 'expenses')).map(formatGroup)
@@ -292,7 +351,6 @@ router.put(
     }
 
     const name = typeof request.body?.name === 'string' ? request.body.name.trim() : ''
-    const subcategories = normalizeSubcategories(request.body?.subcategories)
     const targetGroupId =
       typeof request.body?.targetGroupId === 'string' && request.body.targetGroupId.trim()
         ? request.body.targetGroupId.trim()
@@ -312,17 +370,25 @@ router.put(
       response.status(404).json({ message: 'Category group not found.' })
       return
     }
+    if (ensureSubcategoryIds(sourceGroup)) {
+      sourceGroup.markModified('categories')
+      await sourceGroup.save()
+    }
 
     const categoryDoc = sourceGroup.categories.id(categoryId)
     if (!categoryDoc) {
       response.status(404).json({ message: 'Category not found.' })
       return
     }
+    const subcategories = normalizeSubcategories(
+      request.body?.subcategories,
+      categoryDoc.subcategories
+    )
 
     const beforeSnapshot = {
       id: String(categoryDoc._id),
       name: categoryDoc.name,
-      subcategories: [...(categoryDoc.subcategories || [])],
+      subcategories: subcategoryNames(categoryDoc.subcategories),
       group: sourceGroup.name,
       kind: sourceGroup.kind,
     }
@@ -355,7 +421,7 @@ router.put(
         after: {
           id: categoryId,
           name,
-          subcategories,
+          subcategories: subcategoryNames(subcategories),
           group: sourceGroup.name,
           kind: sourceGroup.kind,
         },
@@ -393,7 +459,7 @@ router.put(
       after: {
         id: categoryId,
         name,
-        subcategories,
+        subcategories: subcategoryNames(subcategories),
         group: targetGroup.name,
         kind: targetGroup.kind,
       },
@@ -433,7 +499,7 @@ router.delete(
     const beforeSnapshot = {
       id: String(categoryDoc._id),
       name: categoryDoc.name,
-      subcategories: [...(categoryDoc.subcategories || [])],
+      subcategories: subcategoryNames(categoryDoc.subcategories),
       group: group.name,
       kind: group.kind,
     }
