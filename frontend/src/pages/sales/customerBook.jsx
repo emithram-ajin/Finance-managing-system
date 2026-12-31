@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRightIcon,
   ChevronDownIcon,
@@ -15,6 +15,7 @@ import {
   loadStoredRecords,
   saveStoredRecords,
 } from '../../utils/formatters'
+import { createCustomer, getCustomers } from '../../services/customerService'
 import './customerBook.css'
 
 const STORAGE_KEY = 'ledgerline_sales_customers_v1'
@@ -86,6 +87,7 @@ const CUSTOMER_FIELDS = [
     type: 'text',
     placeholder: '15-character GSTIN',
     span: 'half',
+    showWhen: (values) => values.gstStatus === 'Registered',
   },
   {
     name: 'address',
@@ -188,6 +190,23 @@ function loadInitialCustomers() {
 
 export function CustomerBookPage({ onNavigate }) {
   const [records, setRecords] = useState(loadInitialCustomers)
+
+  useEffect(() => {
+    let cancelled = false
+    getCustomers()
+      .then((remoteCustomers) => {
+        if (!cancelled && Array.isArray(remoteCustomers)) {
+          setRecords(remoteCustomers)
+          saveStoredRecords(STORAGE_KEY, remoteCustomers)
+        }
+      })
+      .catch(() => {
+        // Keep local fallback when backend/DB is unavailable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -326,24 +345,41 @@ export function CustomerBookPage({ onNavigate }) {
     setModalState((prev) => ({ ...prev, open: false }))
   }
 
-  const handleSaveCustomer = (formValues) => {
+  const handleSaveCustomer = async (formValues) => {
     const now = Date.now()
+    const normalizedValues = {
+      ...formValues,
+      gstin: formValues.gstStatus === 'Registered' ? formValues.gstin : '',
+    }
     if (modalState.mode === 'edit' && modalState.record) {
       const updated = records.map((rec) =>
         rec.id === modalState.record.id
-          ? { ...rec, ...formValues, updatedAt: now }
+          ? { ...rec, ...normalizedValues, updatedAt: now }
           : rec,
       )
       persistRecords(updated)
     } else {
-      const newRecord = {
-        id: createRecordId('cust'),
-        ...formValues,
-        createdAt: now,
-        updatedAt: now,
+      try {
+        const created = await createCustomer(normalizedValues)
+        const newRecord = created || {
+          id: createRecordId('cust'),
+          ...normalizedValues,
+          createdAt: now,
+          updatedAt: now,
+        }
+        persistRecords([newRecord, ...records])
+        setPage(1)
+      } catch {
+        // Fallback to local storage when backend/DB is unavailable
+        const newRecord = {
+          id: createRecordId('cust'),
+          ...normalizedValues,
+          createdAt: now,
+          updatedAt: now,
+        }
+        persistRecords([newRecord, ...records])
+        setPage(1)
       }
-      persistRecords([newRecord, ...records])
-      setPage(1)
     }
     closeModal()
   }

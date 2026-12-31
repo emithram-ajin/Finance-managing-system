@@ -70,6 +70,9 @@ export function CatalogModal({
   const validate = () => {
     const nextErrors = {}
     for (const field of fields) {
+      if (field.showWhen && !field.showWhen(values)) {
+        continue
+      }
       const raw = (values[field.name] ?? '').toString().trim()
       if (field.required && !raw) {
         nextErrors[field.name] = `${field.label} is required.`
@@ -161,6 +164,9 @@ export function CatalogModal({
           <div className="flex-1 overflow-y-auto px-4 pt-[18px] pb-5 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] sm:px-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-track]:bg-transparent">
             <div className="grid grid-cols-1 gap-x-3.5 gap-y-[13px] sm:grid-cols-6">
               {fields.map((field) => {
+                if (field.showWhen && !field.showWhen(values)) {
+                  return null
+                }
                 const fieldId = `catalog-field-${field.name}`
                 const error = errors[field.name]
                 const spanClass = getFieldSpanClass(field.span)
