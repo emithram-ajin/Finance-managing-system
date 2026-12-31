@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { TAX_RATE_OPTIONS, STATUS_OPTIONS } from '../../config/catalogConfig'
+import { sweetAlert } from '../common/SweetAlert'
 import {
   createRecordId,
   formatINR,
@@ -177,7 +178,7 @@ function CatalogTableCell({ record, column, onToggleStatus, onAdjustStock }) {
   return value || '—'
 }
 
-export function CatalogRecordsPage({ config }) {
+export function CatalogRecordsPage({ config, apiAdapter = null }) {
   const [records, setRecords] = useState(() => loadStoredRecords(config.storageKey))
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
@@ -187,6 +188,25 @@ export function CatalogRecordsPage({ config }) {
   const [taxFilter, setTaxFilter] = useState('all')
   const [sortBy, setSortBy] = useState('newest')
   const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    if (!apiAdapter?.list) return undefined
+    let active = true
+    ;(async () => {
+      try {
+        const remote = await apiAdapter.list()
+        if (active && Array.isArray(remote)) {
+          setRecords(remote)
+          saveStoredRecords(config.storageKey, remote)
+        }
+      } catch {
+        // Keep localStorage cache if API is unavailable
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [apiAdapter, config.storageKey])
 
   const [modalState, setModalState] = useState({
     open: false,
@@ -266,21 +286,46 @@ export function CatalogRecordsPage({ config }) {
     saveStoredRecords(config.storageKey, nextRecords)
   }
 
-  const handleToggleStatus = (recordId) => {
+  const handleToggleStatus = async (recordId) => {
+    const target = records.find((r) => r.id === recordId)
+    if (!target) return
+    const nextStatus =
+      (target.status || 'active') === 'inactive' ? 'active' : 'inactive'
+
+    if (apiAdapter?.toggleStatus) {
+      try {
+        const updated = await apiAdapter.toggleStatus(recordId, nextStatus)
+        if (updated) {
+          persistRecords(records.map((rec) => (rec.id === recordId ? updated : rec)))
+        }
+      } catch (err) {
+        await sweetAlert.error('Update failed', err?.message || 'Unable to update status.')
+      }
+      return
+    }
+
     const now = Date.now()
     const next = records.map((rec) =>
       rec.id === recordId
-        ? {
-            ...rec,
-            status: (rec.status || 'active') === 'inactive' ? 'active' : 'inactive',
-            updatedAt: now,
-          }
+        ? { ...rec, status: nextStatus, updatedAt: now }
         : rec,
     )
     persistRecords(next)
   }
 
-  const handleAdjustStock = (recordId, delta) => {
+  const handleAdjustStock = async (recordId, delta) => {
+    if (apiAdapter?.adjustStock) {
+      try {
+        const updated = await apiAdapter.adjustStock(recordId, delta)
+        if (updated) {
+          persistRecords(records.map((rec) => (rec.id === recordId ? updated : rec)))
+        }
+      } catch (err) {
+        await sweetAlert.error('Update failed', err?.message || 'Unable to update stock.')
+      }
+      return
+    }
+
     const now = Date.now()
     const next = records.map((rec) => {
       if (rec.id !== recordId) return rec
@@ -349,8 +394,34 @@ export function CatalogRecordsPage({ config }) {
     setModalState((prev) => ({ ...prev, open: false }))
   }
 
-  const handleSaveRecord = (formValues) => {
+  const handleSaveRecord = async (formValues) => {
     const now = Date.now()
+    if (apiAdapter) {
+      try {
+        if (modalState.mode === 'edit' && modalState.record) {
+          const updated = await apiAdapter.update(modalState.record.id, formValues)
+          if (updated) {
+            persistRecords(
+              records.map((rec) => (rec.id === modalState.record.id ? updated : rec)),
+            )
+          }
+          closeModal()
+          await sweetAlert.success('Updated', `${formValues.name} has been updated.`)
+        } else {
+          const created = await apiAdapter.create(formValues)
+          if (created) {
+            persistRecords([created, ...records])
+            setPage(1)
+          }
+          closeModal()
+          await sweetAlert.success('Saved', `${formValues.name} has been added.`)
+        }
+      } catch (err) {
+        await sweetAlert.error('Save failed', err?.message || 'Unable to save record.')
+      }
+      return
+    }
+
     if (modalState.mode === 'edit' && modalState.record) {
       const updated = records.map((rec) =>
         rec.id === modalState.record.id
@@ -371,9 +442,22 @@ export function CatalogRecordsPage({ config }) {
     closeModal()
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return
-    const next = records.filter((rec) => rec.id !== deleteTarget.id)
+    const target = deleteTarget
+    if (apiAdapter?.remove) {
+      try {
+        await apiAdapter.remove(target.id)
+        persistRecords(records.filter((rec) => rec.id !== target.id))
+        setDeleteTarget(null)
+        await sweetAlert.success('Deleted', `${target.name} has been removed.`)
+      } catch (err) {
+        setDeleteTarget(null)
+        await sweetAlert.error('Delete failed', err?.message || 'Unable to delete record.')
+      }
+      return
+    }
+    const next = records.filter((rec) => rec.id !== target.id)
     persistRecords(next)
     setDeleteTarget(null)
   }

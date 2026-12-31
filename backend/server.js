@@ -13,6 +13,7 @@ import expenseRefundsRouter from './routes/expenseRefunds.js'
 import incomesRouter from './routes/incomes.js'
 import customersRouter from './routes/customers.js'
 import notesRouter from './routes/notes.js'
+import productsRouter from './routes/products.js'
 import staffRouter from './routes/staff.js'
 
 const app = express()
@@ -35,6 +36,7 @@ app.use('/api/expense-refunds', expenseRefundsRouter)
 app.use('/api/incomes', incomesRouter)
 app.use('/api/customers', customersRouter)
 app.use('/api/notes', notesRouter)
+app.use('/api/products', productsRouter)
 
 app.use((error, request, response, next) => {
   console.error('API request failed:', error)
