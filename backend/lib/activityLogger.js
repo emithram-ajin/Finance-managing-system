@@ -87,6 +87,7 @@ export async function recordActivity({
       record: String(record || recordId || resource || 'Record').trim(),
       recordId: recordId ? String(recordId) : null,
       userId: actor?._id || actor?.id || null,
+      userName: (typeof actor?.name === 'string' && actor.name.trim()) || null,
       userEmail: userEmail.toLowerCase(),
       userRole: actor?.role || null,
       before: sanitizeAuditSnapshot(before),

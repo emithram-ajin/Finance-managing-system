@@ -31,6 +31,11 @@ const activityLogSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    userName: {
+      type: String,
+      default: null,
+      trim: true,
+    },
     userEmail: {
       type: String,
       required: true,

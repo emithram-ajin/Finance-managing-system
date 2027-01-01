@@ -19,6 +19,7 @@ function formatEvent(doc) {
     record: doc.record,
     recordId: doc.recordId || null,
     resource: doc.resource,
+    userName: doc.userName || null,
     userEmail: doc.userEmail,
     userRole: doc.userRole || null,
     timestamp: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
@@ -52,6 +53,7 @@ router.get('/', authenticate, requireAdminAccess, async (request, response) => {
     filter.$or = [
       { record: regex },
       { resource: regex },
+      { userName: regex },
       { userEmail: regex },
       { action: regex },
     ]
