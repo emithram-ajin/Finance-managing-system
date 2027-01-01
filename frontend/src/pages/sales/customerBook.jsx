@@ -7,15 +7,21 @@ import {
   FilterLinesIcon,
   PlusIcon,
   SearchIcon,
+  TrashIcon,
 } from '../../components/catalog/CatalogIcons'
-import { CatalogModal } from '../../components/catalog/CatalogModal'
+import { CatalogModal, ConfirmDeleteModal } from '../../components/catalog/CatalogModal'
 import { CustomSelect } from '../../components/common/CustomSelect'
 import {
   createRecordId,
   loadStoredRecords,
   saveStoredRecords,
 } from '../../utils/formatters'
-import { createCustomer, getCustomers } from '../../services/customerService'
+import {
+  createCustomer,
+  deleteCustomer,
+  getCustomers,
+  updateCustomer,
+} from '../../services/customerService'
 import './customerBook.css'
 
 const STORAGE_KEY = 'ledgerline_sales_customers_v1'
@@ -194,6 +200,14 @@ export function CustomerBookPage({ onNavigate }) {
     record: null,
     instanceKey: 0,
   })
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [toastMessage, setToastMessage] = useState('')
+
+  useEffect(() => {
+    if (!toastMessage) return undefined
+    const timer = setTimeout(() => setToastMessage(''), 3000)
+    return () => clearTimeout(timer)
+  }, [toastMessage])
 
   const activeFilterCount =
     (statusFilter !== 'all' ? 1 : 0) +
@@ -325,12 +339,29 @@ export function CustomerBookPage({ onNavigate }) {
       gstin: formValues.gstStatus === 'Registered' ? formValues.gstin : '',
     }
     if (modalState.mode === 'edit' && modalState.record) {
-      const updated = records.map((rec) =>
-        rec.id === modalState.record.id
-          ? { ...rec, ...normalizedValues, updatedAt: now }
-          : rec,
-      )
-      persistRecords(updated)
+      const targetId = modalState.record.id
+      try {
+        const updatedCustomer = await updateCustomer(targetId, normalizedValues)
+        const nextRecord = updatedCustomer || {
+          ...modalState.record,
+          ...normalizedValues,
+          updatedAt: now,
+        }
+        persistRecords(
+          records.map((rec) => (rec.id === targetId ? nextRecord : rec)),
+        )
+        setToastMessage(`Updated ${normalizedValues.name} successfully.`)
+      } catch {
+        // Fallback to local storage when backend/DB is unavailable
+        persistRecords(
+          records.map((rec) =>
+            rec.id === targetId
+              ? { ...rec, ...normalizedValues, updatedAt: now }
+              : rec,
+          ),
+        )
+        setToastMessage(`Updated ${normalizedValues.name} successfully.`)
+      }
     } else {
       try {
         const created = await createCustomer(normalizedValues)
@@ -342,6 +373,7 @@ export function CustomerBookPage({ onNavigate }) {
         }
         persistRecords([newRecord, ...records])
         setPage(1)
+        setToastMessage(`Added ${normalizedValues.name} successfully.`)
       } catch {
         // Fallback to local storage when backend/DB is unavailable
         const newRecord = {
@@ -352,9 +384,24 @@ export function CustomerBookPage({ onNavigate }) {
         }
         persistRecords([newRecord, ...records])
         setPage(1)
+        setToastMessage(`Added ${normalizedValues.name} successfully.`)
       }
     }
     closeModal()
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    const targetId = deleteTarget.id
+    const targetName = deleteTarget.name || 'customer'
+    try {
+      await deleteCustomer(targetId)
+    } catch {
+      // Fallback to local storage when backend/DB is unavailable
+    }
+    persistRecords(records.filter((rec) => rec.id !== targetId))
+    setDeleteTarget(null)
+    setToastMessage(`Deleted ${targetName} successfully.`)
   }
 
   return (
@@ -592,6 +639,15 @@ export function CustomerBookPage({ onNavigate }) {
                             >
                               <EditIcon />
                             </button>
+                            <button
+                              type="button"
+                              className="customer-book-action-btn customer-book-action-btn--danger"
+                              onClick={() => setDeleteTarget(record)}
+                              aria-label={`Delete ${record.name}`}
+                              title="Delete customer"
+                            >
+                              <TrashIcon />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -644,6 +700,39 @@ export function CustomerBookPage({ onNavigate }) {
         onClose={closeModal}
         onSubmit={handleSaveCustomer}
       />
+
+      {deleteTarget && (
+        <ConfirmDeleteModal
+          recordName={deleteTarget.name || 'this customer'}
+          itemLabel="customer"
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={handleConfirmDelete}
+        />
+      )}
+
+      {toastMessage && (
+        <div
+          className="fixed top-20 right-6 z-50 inline-flex items-center gap-2 rounded-full border border-[#0f766e]/25 bg-slate-900 px-4 py-2 text-xs font-medium text-white shadow-lg"
+          role="status"
+          aria-live="polite"
+        >
+          <svg
+            className="shrink-0 text-emerald-400"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </section>
   )
 }

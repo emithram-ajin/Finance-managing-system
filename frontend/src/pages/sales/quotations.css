@@ -257,8 +257,8 @@
 
 .quotations-line-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr auto;
-  gap: 10px;
+  grid-template-columns: 1.4fr 1.6fr 0.7fr 0.75fr 0.95fr 0.8fr auto;
+  gap: 8px;
   padding: 12px 16px;
   border-bottom: 1px solid #e3eceb;
   align-items: center;
@@ -325,6 +325,213 @@
 .quotations-submit-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.quotations-actions__buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quotations-cancel-btn {
+  padding: 10px 18px;
+  border-radius: 9999px;
+  border: 1px solid #d3e2e0;
+  background-color: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quotations-cancel-btn:hover {
+  background-color: #f5faf9;
+}
+
+.quotations-list-card {
+  margin-top: 22px;
+  background-color: #ffffff;
+  border: 1px solid #e3eceb;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.quotations-list-card__header {
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #e3eceb;
+  background-color: #f8fbfb;
+}
+
+.quotations-list-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.quotations-list-card__subtitle {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.quotations-list-card__count {
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: #edf7f6;
+  color: #0f766e;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.quotations-list-empty {
+  padding: 36px 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.quotations-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.quotations-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.quotations-table thead th {
+  padding: 12px 22px;
+  background-color: #f8fbfb;
+  border-bottom: 1px solid #e3eceb;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.quotations-table tbody td {
+  padding: 14px 22px;
+  border-bottom: 1px solid #e3eceb;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.quotations-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.quotations-table__num,
+.quotations-table__total {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.quotations-table__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quotations-icon-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #d3e2e0;
+  background-color: #ffffff;
+  color: #334155;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.quotations-icon-btn:hover {
+  background-color: #f5faf9;
+  border-color: #b7d0cd;
+  color: #0f766e;
+}
+
+.quotations-icon-btn--danger:hover {
+  color: #dc2626;
+  border-color: #fecaca;
+  background-color: #fef2f2;
+}
+
+.quotations-calculator-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 20px;
+  border-radius: 9999px;
+  border: 1px solid #0f766e;
+  background: linear-gradient(135deg, #90d5d0, #67bdb7);
+  color: #0b2e2c;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 118, 110, 0.22);
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.quotations-calculator-fab:hover {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+
+/* Isolate only the A4 quotation template sheet when the user prints or saves as PDF */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .quotation-template-overlay,
+  .quotation-template-overlay * {
+    visibility: visible;
+  }
+
+  .quotation-template-overlay {
+    position: static;
+    background: transparent;
+    padding: 0;
+  }
+
+  .quotation-template-shell {
+    max-height: none;
+    box-shadow: none;
+    border: none;
+  }
+
+  .quotation-template-toolbar {
+    display: none !important;
+  }
+
+  .quotation-template-scroll {
+    padding: 0;
+    background: #ffffff;
+    overflow: visible;
+  }
+
+  .quotation-template-sheet {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
 }
 
 @media (max-width: 720px) {
