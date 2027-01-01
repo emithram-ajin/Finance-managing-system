@@ -1,24 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createNote, getNotes, toggleNotePin } from '../../services/api'
 
-const SHORT_MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
-
 function formatTodayLabel() {
   const now = new Date()
-  return `${String(now.getDate()).padStart(2, '0')} ${SHORT_MONTHS[now.getMonth()]} ${now.getFullYear()}`
+  const d = String(now.getDate()).padStart(2, '0')
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  return `${d}-${m}-${now.getFullYear()}`
 }
 
 export default function Notes() {

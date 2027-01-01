@@ -1,59 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ModernDatePicker } from '../../components/ui/ModernDatePicker'
 import { ModernSelect } from '../../components/ui/ModernSelect'
-
-const EXPENSE_CATEGORY_GROUPS = [
-  { value: 'ungrouped', label: 'Ungrouped' },
-  { value: 'operating', label: 'Operating Expenses' },
-  { value: 'payroll', label: 'Staff & Admin' },
-  { value: 'marketing', label: 'Marketing & Sales' },
-]
-
-const EXPENSE_CATEGORIES_BY_GROUP = {
-  ungrouped: [
-    { value: 'office-rent', label: 'Office Rent' },
-    { value: 'utilities', label: 'Utilities & Internet' },
-    { value: 'travel', label: 'Travel & Conveyance' },
-    { value: 'software', label: 'Software & Subscriptions' },
-    { value: 'miscellaneous', label: 'Miscellaneous Expense' },
-  ],
-  operating: [
-    { value: 'office-rent', label: 'Office Rent' },
-    { value: 'utilities', label: 'Utilities & Internet' },
-    { value: 'software', label: 'Software & Subscriptions' },
-  ],
-  payroll: [
-    { value: 'travel', label: 'Travel & Conveyance' },
-    { value: 'welfare', label: 'Staff Welfare' },
-  ],
-  marketing: [
-    { value: 'ads', label: 'Digital Ads' },
-    { value: 'events', label: 'Events & Print' },
-  ],
-}
-
-const EXPENSE_SUBCATEGORIES = {
-  'office-rent': [
-    { value: 'monthly-lease', label: 'Monthly Lease' },
-    { value: 'maintenance', label: 'Building Maintenance' },
-  ],
-  utilities: [
-    { value: 'electricity', label: 'Electricity' },
-    { value: 'internet', label: 'Internet & Phone' },
-  ],
-  travel: [
-    { value: 'fuel', label: 'Fuel & Cab' },
-    { value: 'flights', label: 'Flights & Hotel' },
-  ],
-  software: [
-    { value: 'cloud', label: 'Cloud Hosting' },
-    { value: 'saas', label: 'SaaS Tools' },
-  ],
-  welfare: [{ value: 'meals', label: 'Meals & Refreshments' }],
-  ads: [{ value: 'campaigns', label: 'Paid Campaigns' }],
-  events: [{ value: 'sponsorship', label: 'Sponsorship' }],
-  miscellaneous: [{ value: 'general', label: 'General' }],
-}
+import { getBankAccounts } from '../../services/bankAccountService'
+import { getCategories } from '../../services/categoryService'
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },
@@ -63,41 +12,31 @@ const PAYMENT_METHODS = [
   { value: 'cheque', label: 'Cheque' },
 ]
 
-const BANK_ACCOUNTS = [
-  { value: 'hdfc-4821', label: 'HDFC Bank — •••• 4821', sublabel: 'Current Account' },
-  { value: 'icici-9104', label: 'ICICI Bank — •••• 9104', sublabel: 'Business Current' },
-  { value: 'sbi-3319', label: 'SBI Current — •••• 3319', sublabel: 'Primary Treasury' },
-]
-
-const CATALOG_ITEMS = [
-  { value: '', label: 'No catalog item' },
-  { value: 'cloud-server', label: 'Cloud Server Subscription' },
-  { value: 'office-supplies', label: 'Office Supplies Pack' },
-  { value: 'amc', label: 'Annual Maintenance Contract' },
-]
+const CATALOG_ITEMS = [{ value: '', label: 'No catalog item' }]
 
 const CUSTOMERS = [
-  { value: 'acme-corp', label: 'Acme Corporation', sublabel: 'cust_001' },
-  { value: 'horizon-retail', label: 'Horizon Retail Pvt Ltd', sublabel: 'cust_002' },
-  { value: 'nova-labs', label: 'Nova Labs India', sublabel: 'cust_003' },
+  { value: 'Acme Corporation', label: 'Acme Corporation' },
+  { value: 'Horizon Retail Pvt Ltd', label: 'Horizon Retail Pvt Ltd' },
+  { value: 'Nova Labs India', label: 'Nova Labs India' },
 ]
 
 const MAX_FILE_BYTES = 512 * 1024
 const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg']
 
 function getTodayISO() {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
 }
 
 const INITIAL_FORM = {
   customer: '',
   amount: '',
   transactionDate: getTodayISO(),
-  categoryGroup: 'ungrouped',
+  categoryGroup: '',
   category: '',
   subcategory: '',
   paymentMethod: '',
@@ -108,24 +47,160 @@ const INITIAL_FORM = {
   document: null,
 }
 
-export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense }) {
+function buildFormSnapshot(form) {
+  return JSON.stringify({
+    customer: form.customer || '',
+    amount: String(form.amount ?? '').trim(),
+    transactionDate: form.transactionDate || '',
+    categoryGroup: form.categoryGroup || '',
+    category: form.category || '',
+    subcategory: form.subcategory || '',
+    paymentMethod: form.paymentMethod || '',
+    bankAccount: form.bankAccount || '',
+    description: String(form.description ?? '').trim(),
+    paymentReference: String(form.paymentReference ?? '').trim(),
+    catalogItem: form.catalogItem || '',
+    hasDocument: Boolean(form.document),
+  })
+}
+
+export default function AddExpense({
+  mode = 'expense',
+  onNavigate,
+  onAddExpense,
+  onUpdateExpense,
+  onDirtyChange,
+  editingEntry = null,
+}) {
   const isRefund = mode === 'refund'
-  const [form, setForm] = useState(INITIAL_FORM)
+  const isEditing = !isRefund && Boolean(editingEntry?.id)
+  const initialValues = useMemo(
+    () =>
+      isEditing
+        ? {
+            customer: '',
+            amount: String(editingEntry.amount ?? ''),
+            transactionDate: editingEntry.date || getTodayISO(),
+            categoryGroup: editingEntry.categoryGroupId || '',
+            category: editingEntry.categoryId || '',
+            subcategory: editingEntry.subcategoryId || '',
+            paymentMethod: editingEntry.paymentMethodKey || '',
+            bankAccount: editingEntry.bankAccountId || '',
+            description: editingEntry.description || '',
+            paymentReference: editingEntry.paymentReference || '',
+            catalogItem: editingEntry.productOrService || '',
+            document: null,
+          }
+        : INITIAL_FORM,
+    [isEditing, editingEntry]
+  )
+  const [form, setForm] = useState(initialValues)
+  const [baselineSnapshot, setBaselineSnapshot] = useState(() =>
+    buildFormSnapshot(initialValues)
+  )
+  const isDirty = isEditing && buildFormSnapshot(form) !== baselineSnapshot
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [onDirtyChange])
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [submitBanner, setSubmitBanner] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [categoryGroups, setCategoryGroups] = useState([])
+  const [bankAccounts, setBankAccounts] = useState([])
+  const [isLoadingOptions, setIsLoadingOptions] = useState(true)
   const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadOptions() {
+      try {
+        const [cats, accounts] = await Promise.all([
+          getCategories(),
+          getBankAccounts(),
+        ])
+        if (cancelled) return
+        const expenseGroups = cats?.expenses || []
+        setCategoryGroups(expenseGroups)
+        setBankAccounts(accounts || [])
+        if (!isEditing && !isRefund && expenseGroups.length > 0) {
+          setForm((prev) =>
+            prev.categoryGroup ? prev : { ...prev, categoryGroup: expenseGroups[0].id }
+          )
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSubmitBanner({
+            type: 'error',
+            message: err.message || 'Unable to load categories or bank accounts.',
+          })
+        }
+      } finally {
+        if (!cancelled) setIsLoadingOptions(false)
+      }
+    }
+
+    loadOptions()
+    return () => {
+      cancelled = true
+    }
+  }, [isEditing, isRefund])
+
+  const groupOptions = useMemo(
+    () =>
+      categoryGroups.map((group) => ({
+        value: group.id,
+        label: group.name,
+      })),
+    [categoryGroups]
+  )
+
+  const selectedGroup = useMemo(
+    () => categoryGroups.find((g) => g.id === form.categoryGroup) || null,
+    [categoryGroups, form.categoryGroup]
+  )
 
   const categoryOptions = useMemo(
     () =>
-      EXPENSE_CATEGORIES_BY_GROUP[form.categoryGroup] ||
-      EXPENSE_CATEGORIES_BY_GROUP.ungrouped,
-    [form.categoryGroup]
+      (selectedGroup?.categories || []).map((cat) => ({
+        value: cat.id,
+        label: cat.name,
+      })),
+    [selectedGroup]
+  )
+
+  const selectedCategory = useMemo(
+    () =>
+      (selectedGroup?.categories || []).find((cat) => cat.id === form.category) ||
+      null,
+    [selectedGroup, form.category]
   )
 
   const subcategoryOptions = useMemo(
-    () => (form.category ? EXPENSE_SUBCATEGORIES[form.category] || [] : []),
-    [form.category]
+    () =>
+      (selectedCategory?.subcategoryItems || []).map((sub) => ({
+        value: sub.id,
+        label: sub.name,
+      })),
+    [selectedCategory]
+  )
+
+  const bankAccountOptions = useMemo(
+    () =>
+      bankAccounts.map((acc) => ({
+        value: acc.id,
+        label: acc.bankName,
+        sublabel: acc.nickname || '',
+      })),
+    [bankAccounts]
   )
 
   const isCashPayment = form.paymentMethod === 'cash'
@@ -149,8 +224,14 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
       }
       case 'transactionDate':
         return value ? '' : 'Transaction date is required.'
+      case 'categoryGroup':
+        if (!isRefund && !value) return 'Please select a category group.'
+        return ''
       case 'category':
         if (!isRefund && !value) return 'Please select a category.'
+        return ''
+      case 'subcategory':
+        if (!isRefund && !value) return 'Please select a subcategory.'
         return ''
       case 'paymentMethod':
         return value ? '' : 'Please select a payment method.'
@@ -199,8 +280,9 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
       const next = { ...prev, [name]: value }
 
       if (name === 'categoryGroup') {
-        const validCats = EXPENSE_CATEGORIES_BY_GROUP[value] || []
-        if (!validCats.some((c) => c.value === prev.category)) {
+        const nextGroup = categoryGroups.find((g) => g.id === value)
+        const validCats = nextGroup?.categories || []
+        if (!validCats.some((c) => c.id === prev.category)) {
           next.category = ''
           next.subcategory = ''
         }
@@ -259,7 +341,7 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
     }
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     const fieldsToValidate = isRefund
@@ -275,7 +357,9 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
       : [
           'amount',
           'transactionDate',
+          'categoryGroup',
           'category',
+          'subcategory',
           'paymentMethod',
           'bankAccount',
           'description',
@@ -303,48 +387,73 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
       return
     }
 
-    const groupObj = EXPENSE_CATEGORY_GROUPS.find((g) => g.value === form.categoryGroup)
-    const catObj = categoryOptions.find((c) => c.value === form.category)
-    const subcatObj = subcategoryOptions.find((s) => s.value === form.subcategory)
-    const methodObj = PAYMENT_METHODS.find((m) => m.value === form.paymentMethod)
-    const bankObj = BANK_ACCOUNTS.find((b) => b.value === form.bankAccount)
-    const customerObj = CUSTOMERS.find((c) => c.value === form.customer)
+    const payload = isRefund
+      ? {
+          isRefund: true,
+          customer: form.customer,
+          refundAmount: Number(form.amount).toFixed(2),
+          transactionDate: form.transactionDate,
+          paymentMethod: form.paymentMethod,
+          payingBankAccount: isCashPayment ? null : form.bankAccount || null,
+          refundReason: form.description.trim(),
+          paymentReference: form.paymentReference.trim(),
+        }
+      : {
+          amount: Number(form.amount).toFixed(2),
+          transactionDate: form.transactionDate,
+          categoryGroup: form.categoryGroup,
+          category: form.category,
+          subcategory: form.subcategory,
+          paymentMethod: form.paymentMethod,
+          payingBankAccount: isCashPayment ? null : form.bankAccount || null,
+          description: form.description.trim(),
+          paymentReference: form.paymentReference.trim(),
+          productOrService: form.catalogItem || null,
+          bdo: null,
+          document: '',
+        }
 
-    if (onAddExpense) {
-      onAddExpense({
-        id: `exp-${Date.now()}`,
-        date: form.transactionDate,
-        description: isRefund
-          ? `Refund (${customerObj?.label || 'Customer'}): ${form.description.trim()}`
-          : form.description.trim(),
-        category: isRefund ? 'Customer Refund' : catObj?.label || form.category,
-        categoryGroup: isRefund
-          ? ''
-          : form.categoryGroup === 'ungrouped'
-          ? ''
-          : groupObj?.label || '',
-        subcategory: isRefund ? '' : subcatObj?.label || '',
-        paymentMethod: methodObj?.label || form.paymentMethod,
-        bankAccount: isCashPayment ? '' : bankObj?.label || 'Bank not recorded',
-        amount: Number(form.amount),
-        entryType: isCashPayment ? 'Cash' : 'Non-cash',
-        locked: false,
+    setIsSubmitting(true)
+    setSubmitBanner(null)
+
+    try {
+      if (isEditing && onUpdateExpense) {
+        await onUpdateExpense(editingEntry.id, payload)
+        setBaselineSnapshot(buildFormSnapshot(form))
+        setSubmitBanner({
+          type: 'success',
+          message: `Expense updated to INR ${Number(form.amount).toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}.`,
+        })
+      } else if (onAddExpense) {
+        await onAddExpense(payload)
+        setSubmitBanner({
+          type: 'success',
+          message: `${isRefund ? 'Customer refund' : 'Expense'} of INR ${Number(
+            form.amount
+          ).toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} recorded successfully.`,
+        })
+        setForm({
+          ...INITIAL_FORM,
+          categoryGroup: isRefund ? '' : form.categoryGroup || categoryGroups[0]?.id || '',
+        })
+        setTouched({})
+        if (fileInputRef.current) {
+          fileInputRef.current.value = ''
+        }
+      }
+    } catch (err) {
+      setSubmitBanner({
+        type: 'error',
+        message: err.message || `Unable to save ${isRefund ? 'refund' : 'expense'}.`,
       })
-    }
-
-    setSubmitBanner({
-      type: 'success',
-      message: `${isRefund ? 'Customer refund' : 'Expense'} of INR ${Number(
-        form.amount
-      ).toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })} recorded successfully.`,
-    })
-    setForm(INITIAL_FORM)
-    setTouched({})
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -356,7 +465,7 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
             FY 2026–27 · INR
           </p>
           <h1 className="m-0 mb-1.5 text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-slate-900">
-            {isRefund ? 'Expense refund' : 'Add expense'}
+            {isRefund ? 'Expense refund' : isEditing ? 'Edit expense' : 'Add expense'}
           </h1>
           <p className="m-0 text-sm text-slate-500">
             Record and review manual cash and bank transactions.
@@ -505,7 +614,7 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
                     setTouched((prev) => ({ ...prev, bankAccount: true }))
                     updateField('bankAccount', val)
                   }}
-                  options={BANK_ACCOUNTS}
+                  options={bankAccountOptions}
                   placeholder={
                     !form.paymentMethod
                       ? 'Select a payment method first'
@@ -617,10 +726,13 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
                 <ModernSelect
                   id="expense-category-group"
                   label="Category group"
+                  required
                   value={form.categoryGroup}
                   onChange={(val) => updateField('categoryGroup', val)}
-                  options={EXPENSE_CATEGORY_GROUPS}
-                  placeholder="Ungrouped"
+                  options={groupOptions}
+                  disabled={isLoadingOptions}
+                  placeholder={isLoadingOptions ? 'Loading groups...' : 'Select a group'}
+                  error={errors.categoryGroup}
                 />
 
                 <ModernSelect
@@ -639,14 +751,20 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
 
                 <ModernSelect
                   id="expense-subcategory"
-                  label="Subcategory (optional)"
+                  label="Subcategory"
+                  required
                   value={form.subcategory}
                   onChange={(val) => updateField('subcategory', val)}
                   options={subcategoryOptions}
                   placeholder={
-                    form.category ? 'Select a subcategory' : 'Select a category first'
+                    !form.category
+                      ? 'Select a category first'
+                      : subcategoryOptions.length === 0
+                      ? 'No subcategories found'
+                      : 'Select a subcategory'
                   }
-                  disabled={!form.category}
+                  disabled={!form.category || subcategoryOptions.length === 0}
+                  error={errors.subcategory}
                 />
 
                 <ModernSelect
@@ -671,7 +789,7 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
                     setTouched((prev) => ({ ...prev, bankAccount: true }))
                     updateField('bankAccount', val)
                   }}
-                  options={BANK_ACCOUNTS}
+                  options={bankAccountOptions}
                   placeholder={
                     !form.paymentMethod
                       ? 'Select a payment method first'
@@ -805,9 +923,16 @@ export default function AddExpense({ mode = 'expense', onNavigate, onAddExpense 
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
-              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97 active:translate-y-px"
+              disabled={isSubmitting || isLoadingOptions || (isEditing && !isDirty)}
+              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isRefund ? 'Save refund' : 'Save expense'}
+              {isSubmitting
+                ? 'Saving...'
+                : isRefund
+                  ? 'Save refund'
+                  : isEditing
+                    ? 'Save changes'
+                    : 'Save expense'}
             </button>
           </div>
         </form>

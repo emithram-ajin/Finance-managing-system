@@ -1,6 +1,8 @@
+import { formatDate } from '../../utils/formatters'
+
 export const FINANCIAL_YEAR = {
   label: 'FINANCIAL YEAR 2026–27 · INR',
-  rangeLabel: '1 Apr 2026 – 31 Mar 2027',
+  rangeLabel: '01-04-2026 – 31-03-2027',
   start: '2026-04-01',
   end: '2027-03-31',
 }
@@ -36,14 +38,14 @@ export const EXPENSE_MIX = [
   {
     id: 'exp-1',
     title: 'uuu',
-    subtitle: 'Aneesha · 19 Dec 2026',
+    subtitle: 'Aneesha · 19-12-2026',
     amount: 1000,
     color: '#0f766e',
   },
   {
     id: 'exp-2',
     title: 'fddd',
-    subtitle: 'Office Rent · 19 Dec 2026',
+    subtitle: 'Office Rent · 19-12-2026',
     amount: 1000,
     color: '#3c9cb5',
   },
@@ -60,21 +62,21 @@ export const RECENT_ACTIVITY = [
   {
     id: 'act-1',
     title: 'opening cash',
-    subtitle: 'vvvv · 2026-12-19',
+    subtitle: 'vvvv · 19-12-2026',
     amount: '+₹2,000.00',
     type: 'income',
   },
   {
     id: 'act-2',
     title: 'uuu',
-    subtitle: 'Aneesha · 2026-12-19',
+    subtitle: 'Aneesha · 19-12-2026',
     amount: '-₹1,000.00',
     type: 'expense',
   },
   {
     id: 'act-3',
     title: 'fddd',
-    subtitle: 'Office Rent · 2026-12-19',
+    subtitle: 'Office Rent · 19-12-2026',
     amount: '-₹1,000.00',
     type: 'expense',
   },
@@ -119,9 +121,7 @@ function toISODate(date) {
 }
 
 export function formatShortDate(iso) {
-  if (!iso) return ''
-  const date = parseISODate(iso)
-  return `${date.getDate()} ${MONTH_SHORT[date.getMonth()]} ${date.getFullYear()}`
+  return formatDate(iso)
 }
 
 export function getDaysBetween(startIso, endIso) {

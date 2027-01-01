@@ -1,8 +1,10 @@
 import mongoose from 'mongoose'
 import { recordActivity } from '../lib/activityLogger.js'
+import { formatDisplayDate, toDateKeyIST } from '../lib/dateIST.js'
 import { BankAccount } from '../models/BankAccount.js'
 import { BDO } from '../models/BDO.js'
 import { CategoryGroup } from '../models/CategoryGroup.js'
+import { isDateClosed } from '../models/DailyCloseout.js'
 import { PAYMENT_METHODS } from '../models/Income.js'
 
 export function createFinancialRecordController({
@@ -213,6 +215,14 @@ export function createFinancialRecordController({
       return
     }
 
+    const dateKey = toDateKeyIST(payload.transactionDate)
+    if (await isDateClosed(dateKey)) {
+      response.status(409).json({
+        message: `${formatDisplayDate(dateKey)} is closed. Reopen the day before adding entries.`,
+      })
+      return
+    }
+
     const created = await Model.create({
       ...payload,
       createdBy: request.authUser._id,
@@ -255,6 +265,21 @@ export function createFinancialRecordController({
       return
     }
 
+    const oldDateKey = toDateKeyIST(existing.transactionDate)
+    const newDateKey = toDateKeyIST(payload.transactionDate)
+    if (await isDateClosed(oldDateKey)) {
+      response.status(409).json({
+        message: `${formatDisplayDate(oldDateKey)} is closed. Reopen the day before editing entries.`,
+      })
+      return
+    }
+    if (newDateKey !== oldDateKey && (await isDateClosed(newDateKey))) {
+      response.status(409).json({
+        message: `${formatDisplayDate(newDateKey)} is closed. Reopen the day before moving entries there.`,
+      })
+      return
+    }
+
     const before = formatRecord(existing)
     Object.assign(existing, payload)
     await existing.save()
@@ -277,6 +302,20 @@ export function createFinancialRecordController({
     const { id } = request.params
     if (!mongoose.isValidObjectId(id)) {
       response.status(400).json({ message: `Invalid ${recordName} ID.` })
+      return
+    }
+
+    const existing = await Model.findById(id).lean()
+    if (!existing) {
+      response.status(404).json({ message: `${resource} not found.` })
+      return
+    }
+
+    const dateKey = toDateKeyIST(existing.transactionDate)
+    if (await isDateClosed(dateKey)) {
+      response.status(409).json({
+        message: `${formatDisplayDate(dateKey)} is closed. Reopen the day before deleting entries.`,
+      })
       return
     }
 

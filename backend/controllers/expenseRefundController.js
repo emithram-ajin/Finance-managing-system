@@ -1,6 +1,8 @@
 import mongoose from 'mongoose'
 import { recordActivity } from '../lib/activityLogger.js'
+import { formatDisplayDate, toDateKeyIST } from '../lib/dateIST.js'
 import { BankAccount } from '../models/BankAccount.js'
+import { isDateClosed } from '../models/DailyCloseout.js'
 import { ExpenseRefund } from '../models/ExpenseRefund.js'
 import { PAYMENT_METHODS } from '../models/Income.js'
 
@@ -161,6 +163,14 @@ export async function createExpenseRefund(request, response) {
     return
   }
 
+  const dateKey = toDateKeyIST(payload.transactionDate)
+  if (await isDateClosed(dateKey)) {
+    response.status(409).json({
+      message: `${formatDisplayDate(dateKey)} is closed. Reopen the day before adding refunds.`,
+    })
+    return
+  }
+
   const created = await ExpenseRefund.create({
     ...payload,
     createdBy: request.authUser._id,
@@ -203,6 +213,21 @@ export async function updateExpenseRefund(request, response) {
     return
   }
 
+  const oldDateKey = toDateKeyIST(existing.transactionDate)
+  const newDateKey = toDateKeyIST(payload.transactionDate)
+  if (await isDateClosed(oldDateKey)) {
+    response.status(409).json({
+      message: `${formatDisplayDate(oldDateKey)} is closed. Reopen the day before editing refunds.`,
+    })
+    return
+  }
+  if (newDateKey !== oldDateKey && (await isDateClosed(newDateKey))) {
+    response.status(409).json({
+      message: `${formatDisplayDate(newDateKey)} is closed. Reopen the day before moving refunds there.`,
+    })
+    return
+  }
+
   const before = formatExpenseRefund(existing)
   Object.assign(existing, payload)
   await existing.save()
@@ -225,6 +250,20 @@ export async function deleteExpenseRefund(request, response) {
   const { id } = request.params
   if (!mongoose.isValidObjectId(id)) {
     response.status(400).json({ message: 'Invalid expense refund ID.' })
+    return
+  }
+
+  const existing = await ExpenseRefund.findById(id).lean()
+  if (!existing) {
+    response.status(404).json({ message: 'Expense refund not found.' })
+    return
+  }
+
+  const dateKey = toDateKeyIST(existing.transactionDate)
+  if (await isDateClosed(dateKey)) {
+    response.status(409).json({
+      message: `${formatDisplayDate(dateKey)} is closed. Reopen the day before deleting refunds.`,
+    })
     return
   }
 

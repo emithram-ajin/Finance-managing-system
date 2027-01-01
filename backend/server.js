@@ -4,6 +4,7 @@ import express from 'express'
 import { connectDB } from './config/db.js'
 import activityLogsRouter from './routes/activityLogs.js'
 import authRouter from './routes/auth.js'
+import balanceSheetRouter from './routes/balanceSheet.js'
 import bankAccountsRouter from './routes/bankAccounts.js'
 import bdosRouter from './routes/bdos.js'
 import categoriesRouter from './routes/categories.js'
@@ -29,6 +30,7 @@ app.use('/api/staff', staffRouter)
 app.use('/api/activity-logs', activityLogsRouter)
 app.use('/api/company-settings', companySettingsRouter)
 app.use('/api/bank-accounts', bankAccountsRouter)
+app.use('/api/balance-sheet', balanceSheetRouter)
 app.use('/api/bdos', bdosRouter)
 app.use('/api/categories', categoriesRouter)
 app.use('/api/expenses', expensesRouter)

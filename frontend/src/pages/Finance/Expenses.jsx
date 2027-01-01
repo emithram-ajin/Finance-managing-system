@@ -23,9 +23,9 @@ const PAGE_SIZE_OPTIONS = [
 
 function formatDisplayDate(iso) {
     if (!iso) return ''
-    const [y, m, d] = iso.split('-')
+    const [y, m, d] = String(iso).slice(0, 10).split('-')
     if (!y || !m || !d) return iso
-    return `${d}/${m}/${y}`
+    return `${d}-${m}-${y}`
 }
 
 function formatCurrency(amount) {
@@ -70,6 +70,7 @@ export default function Expenses({
     incomeEntries = [],
     onImportEntries,
     onNavigate,
+    onEditEntry,
     canRecord = true,
 }) {
     const [showExport, setShowExport] = useState(false)
@@ -826,9 +827,21 @@ export default function Expenses({
                                             {formatCurrency(entry.amount)}
                                         </td>
                                         <td className="border-b border-[#e3eceb] px-2.5 py-3.5 text-right align-middle">
-                                            <span className="text-[13px] text-slate-500">
-                                                {entry.locked ? 'Locked' : 'Recorded'}
-                                            </span>
+                                            {entry.locked ? (
+                                                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-medium text-slate-500">
+                                                    Locked
+                                                </span>
+                                            ) : canRecord && onEditEntry ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onEditEntry(entry)}
+                                                    className="inline-flex h-8 cursor-pointer items-center justify-center rounded-full border border-[#d3e2e0] bg-white px-3.5 text-[12.5px] font-semibold text-slate-800 transition-colors hover:border-[#0f766e] hover:bg-[#edf7f6] hover:text-[#0d6e68]"
+                                                >
+                                                    Edit
+                                                </button>
+                                            ) : (
+                                                <span className="text-[13px] text-slate-500">Recorded</span>
+                                            )}
                                         </td>
                                     </tr>
                                 ))

@@ -1,68 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ModernDatePicker } from '../../components/ui/ModernDatePicker'
 import { ModernSelect } from '../../components/ui/ModernSelect'
-
-const CATEGORY_GROUPS = [
-  { value: 'ungrouped', label: 'Ungrouped' },
-  { value: 'operating', label: 'Operating Income' },
-  { value: 'other', label: 'Other Income' },
-  { value: 'investments', label: 'Investments & Interest' },
-]
-
-const CATEGORIES_BY_GROUP = {
-  ungrouped: [
-    { value: 'direct-sales', label: 'Direct Sales' },
-    { value: 'service-fees', label: 'Service Fees' },
-    { value: 'consulting', label: 'Consulting' },
-    { value: 'commission', label: 'Commission' },
-    { value: 'miscellaneous', label: 'Miscellaneous Receipt' },
-  ],
-  operating: [
-    { value: 'direct-sales', label: 'Direct Sales' },
-    { value: 'service-fees', label: 'Service Fees' },
-    { value: 'consulting', label: 'Consulting' },
-  ],
-  other: [
-    { value: 'commission', label: 'Commission' },
-    { value: 'rental', label: 'Rental Income' },
-    { value: 'miscellaneous', label: 'Miscellaneous Receipt' },
-  ],
-  investments: [
-    { value: 'bank-interest', label: 'Bank Interest' },
-    { value: 'dividend', label: 'Dividend Income' },
-  ],
-}
-
-const SUBCATEGORIES_BY_CATEGORY = {
-  'direct-sales': [
-    { value: 'retail', label: 'Retail' },
-    { value: 'wholesale', label: 'Wholesale' },
-    { value: 'online', label: 'Online Store' },
-  ],
-  'service-fees': [
-    { value: 'retainer', label: 'Monthly Retainer' },
-    { value: 'one-time', label: 'One-time Setup' },
-    { value: 'maintenance', label: 'Maintenance & Support' },
-  ],
-  consulting: [
-    { value: 'advisory', label: 'Advisory' },
-    { value: 'audit', label: 'Financial Audit' },
-  ],
-  commission: [
-    { value: 'referral', label: 'Referral Bonus' },
-    { value: 'partner', label: 'Partner Commission' },
-  ],
-  rental: [
-    { value: 'office', label: 'Office Sublease' },
-    { value: 'equipment', label: 'Equipment Rental' },
-  ],
-  'bank-interest': [
-    { value: 'savings', label: 'Savings Account' },
-    { value: 'fd', label: 'Fixed Deposit' },
-  ],
-  dividend: [{ value: 'equity', label: 'Equity Dividend' }],
-  miscellaneous: [{ value: 'other', label: 'General' }],
-}
+import { getBankAccounts } from '../../services/bankAccountService'
+import { getCategories } from '../../services/categoryService'
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },
@@ -72,18 +12,7 @@ const PAYMENT_METHODS = [
   { value: 'cheque', label: 'Cheque' },
 ]
 
-const BANK_ACCOUNTS = [
-  { value: 'hdfc-4821', label: 'HDFC Bank — •••• 4821', sublabel: 'Current Account' },
-  { value: 'icici-9104', label: 'ICICI Bank — •••• 9104', sublabel: 'Business Current' },
-  { value: 'sbi-3319', label: 'SBI Current — •••• 3319', sublabel: 'Primary Treasury' },
-]
-
-const CATALOG_ITEMS = [
-  { value: '', label: 'No catalog item' },
-  { value: 'web-design', label: 'Website Design Package' },
-  { value: 'monthly-retainer', label: 'Monthly Advisory Retainer' },
-  { value: 'amc', label: 'Annual Maintenance Contract' },
-]
+const CATALOG_ITEMS = [{ value: '', label: 'No catalog item' }]
 
 const STAFF_OPTIONS = [{ value: '', label: 'Unassigned' }]
 
@@ -91,17 +20,18 @@ const MAX_FILE_BYTES = 512 * 1024
 const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg']
 
 function getTodayISO() {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
 }
 
 const INITIAL_FORM = {
   amount: '',
   transactionDate: getTodayISO(),
-  categoryGroup: 'ungrouped',
+  categoryGroup: '',
   category: '',
   subcategory: '',
   paymentMethod: '',
@@ -113,21 +43,158 @@ const INITIAL_FORM = {
   document: null,
 }
 
-export default function AddIncome({ onNavigate, onAddIncome }) {
-  const [form, setForm] = useState(INITIAL_FORM)
+function buildFormSnapshot(form) {
+  return JSON.stringify({
+    amount: String(form.amount ?? '').trim(),
+    transactionDate: form.transactionDate || '',
+    categoryGroup: form.categoryGroup || '',
+    category: form.category || '',
+    subcategory: form.subcategory || '',
+    paymentMethod: form.paymentMethod || '',
+    bankAccount: form.bankAccount || '',
+    description: String(form.description ?? '').trim(),
+    paymentReference: String(form.paymentReference ?? '').trim(),
+    catalogItem: form.catalogItem || '',
+    salesperson: form.salesperson || '',
+    hasDocument: Boolean(form.document),
+  })
+}
+
+export default function AddIncome({
+  onNavigate,
+  onAddIncome,
+  onUpdateIncome,
+  onDirtyChange,
+  editingEntry = null,
+}) {
+  const isEditing = Boolean(editingEntry?.id)
+  const initialValues = useMemo(
+    () =>
+      editingEntry
+        ? {
+            amount: String(editingEntry.amount ?? ''),
+            transactionDate: editingEntry.date || getTodayISO(),
+            categoryGroup: editingEntry.categoryGroupId || '',
+            category: editingEntry.categoryId || '',
+            subcategory: editingEntry.subcategoryId || '',
+            paymentMethod: editingEntry.paymentMethodKey || '',
+            bankAccount: editingEntry.bankAccountId || '',
+            description: editingEntry.description || '',
+            paymentReference: editingEntry.paymentReference || '',
+            catalogItem: editingEntry.productOrService || '',
+            salesperson: editingEntry.bdo || '',
+            document: null,
+          }
+        : INITIAL_FORM,
+    [editingEntry]
+  )
+  const [form, setForm] = useState(initialValues)
+  const [baselineSnapshot, setBaselineSnapshot] = useState(() =>
+    buildFormSnapshot(initialValues)
+  )
+  const isDirty = isEditing && buildFormSnapshot(form) !== baselineSnapshot
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false)
+    }
+  }, [onDirtyChange])
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [submitBanner, setSubmitBanner] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [categoryGroups, setCategoryGroups] = useState([])
+  const [bankAccounts, setBankAccounts] = useState([])
+  const [isLoadingOptions, setIsLoadingOptions] = useState(true)
   const fileInputRef = useRef(null)
 
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadOptions() {
+      try {
+        const [cats, accounts] = await Promise.all([
+          getCategories(),
+          getBankAccounts(),
+        ])
+        if (cancelled) return
+        const incomeGroups = cats?.income || []
+        setCategoryGroups(incomeGroups)
+        setBankAccounts(accounts || [])
+        if (!editingEntry && incomeGroups.length > 0) {
+          setForm((prev) =>
+            prev.categoryGroup ? prev : { ...prev, categoryGroup: incomeGroups[0].id }
+          )
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSubmitBanner({
+            type: 'error',
+            message: err.message || 'Unable to load categories or bank accounts.',
+          })
+        }
+      } finally {
+        if (!cancelled) setIsLoadingOptions(false)
+      }
+    }
+
+    loadOptions()
+    return () => {
+      cancelled = true
+    }
+  }, [editingEntry])
+
+  const groupOptions = useMemo(
+    () =>
+      categoryGroups.map((group) => ({
+        value: group.id,
+        label: group.name,
+      })),
+    [categoryGroups]
+  )
+
+  const selectedGroup = useMemo(
+    () => categoryGroups.find((g) => g.id === form.categoryGroup) || null,
+    [categoryGroups, form.categoryGroup]
+  )
+
   const categoryOptions = useMemo(
-    () => CATEGORIES_BY_GROUP[form.categoryGroup] || CATEGORIES_BY_GROUP.ungrouped,
-    [form.categoryGroup]
+    () =>
+      (selectedGroup?.categories || []).map((cat) => ({
+        value: cat.id,
+        label: cat.name,
+      })),
+    [selectedGroup]
+  )
+
+  const selectedCategory = useMemo(
+    () =>
+      (selectedGroup?.categories || []).find((cat) => cat.id === form.category) ||
+      null,
+    [selectedGroup, form.category]
   )
 
   const subcategoryOptions = useMemo(
-    () => (form.category ? SUBCATEGORIES_BY_CATEGORY[form.category] || [] : []),
-    [form.category]
+    () =>
+      (selectedCategory?.subcategoryItems || []).map((sub) => ({
+        value: sub.id,
+        label: sub.name,
+      })),
+    [selectedCategory]
+  )
+
+  const bankAccountOptions = useMemo(
+    () =>
+      bankAccounts.map((acc) => ({
+        value: acc.id,
+        label: acc.bankName,
+        sublabel: acc.nickname || '',
+      })),
+    [bankAccounts]
   )
 
   const isCashPayment = form.paymentMethod === 'cash'
@@ -146,8 +213,12 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
       }
       case 'transactionDate':
         return value ? '' : 'Transaction date is required.'
+      case 'categoryGroup':
+        return value ? '' : 'Please select a category group.'
       case 'category':
         return value ? '' : 'Please select a category.'
+      case 'subcategory':
+        return value ? '' : 'Please select a subcategory.'
       case 'paymentMethod':
         return value ? '' : 'Please select a payment method.'
       case 'bankAccount':
@@ -189,8 +260,9 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
       const next = { ...prev, [name]: value }
 
       if (name === 'categoryGroup') {
-        const validCats = CATEGORIES_BY_GROUP[value] || []
-        if (!validCats.some((c) => c.value === prev.category)) {
+        const nextGroup = categoryGroups.find((g) => g.id === value)
+        const validCats = nextGroup?.categories || []
+        if (!validCats.some((c) => c.id === prev.category)) {
           next.category = ''
           next.subcategory = ''
         }
@@ -249,13 +321,15 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
     }
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     const fieldsToValidate = [
       'amount',
       'transactionDate',
+      'categoryGroup',
       'category',
+      'subcategory',
       'paymentMethod',
       'bankAccount',
       'description',
@@ -283,39 +357,60 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
       return
     }
 
-    const groupObj = CATEGORY_GROUPS.find((g) => g.value === form.categoryGroup)
-    const catObj = categoryOptions.find((c) => c.value === form.category)
-    const subcatObj = subcategoryOptions.find((s) => s.value === form.subcategory)
-    const methodObj = PAYMENT_METHODS.find((m) => m.value === form.paymentMethod)
-    const bankObj = BANK_ACCOUNTS.find((b) => b.value === form.bankAccount)
-
-    if (onAddIncome) {
-      onAddIncome({
-        id: `inc-${Date.now()}`,
-        date: form.transactionDate,
-        description: form.description.trim(),
-        category: catObj?.label || form.category,
-        categoryGroup: groupObj?.label || 'Ungrouped',
-        subcategory: subcatObj?.label || '',
-        paymentMethod: methodObj?.label || form.paymentMethod,
-        bankAccount: isCashPayment ? 'Cash drawer' : bankObj?.label || 'Bank not recorded',
-        amount: Number(form.amount),
-        entryType: isCashPayment ? 'Cash' : 'Non-cash',
-        locked: false,
-      })
+    const payload = {
+      amount: Number(form.amount).toFixed(2),
+      transactionDate: form.transactionDate,
+      categoryGroup: form.categoryGroup,
+      category: form.category,
+      subcategory: form.subcategory,
+      paymentMethod: form.paymentMethod,
+      receivingBankAccount: isCashPayment ? null : form.bankAccount || null,
+      description: form.description.trim(),
+      paymentReference: form.paymentReference.trim(),
+      productOrService: form.catalogItem || null,
+      bdo: form.salesperson || null,
+      document: '',
     }
 
-    setSubmitBanner({
-      type: 'success',
-      message: `Income of INR ${Number(form.amount).toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })} recorded successfully.`,
-    })
-    setForm(INITIAL_FORM)
-    setTouched({})
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
+    setIsSubmitting(true)
+    setSubmitBanner(null)
+
+    try {
+      if (isEditing && onUpdateIncome) {
+        await onUpdateIncome(editingEntry.id, payload)
+        setBaselineSnapshot(buildFormSnapshot(form))
+        setSubmitBanner({
+          type: 'success',
+          message: `Income updated to INR ${Number(form.amount).toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}.`,
+        })
+      } else if (onAddIncome) {
+        await onAddIncome(payload)
+        setSubmitBanner({
+          type: 'success',
+          message: `Income of INR ${Number(form.amount).toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} recorded successfully.`,
+        })
+        setForm({
+          ...INITIAL_FORM,
+          categoryGroup: form.categoryGroup || categoryGroups[0]?.id || '',
+        })
+        setTouched({})
+        if (fileInputRef.current) {
+          fileInputRef.current.value = ''
+        }
+      }
+    } catch (err) {
+      setSubmitBanner({
+        type: 'error',
+        message: err.message || 'Unable to save income entry.',
+      })
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -327,7 +422,7 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
             FY 2026–27 · INR
           </p>
           <h1 className="m-0 mb-1.5 text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-slate-900">
-            Add income
+            {isEditing ? 'Edit income' : 'Add income'}
           </h1>
           <p className="m-0 text-sm text-slate-500">
             Record and review manual cash and bank transactions.
@@ -425,10 +520,13 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
             <ModernSelect
               id="income-category-group"
               label="Category group"
+              required
               value={form.categoryGroup}
               onChange={(val) => updateField('categoryGroup', val)}
-              options={CATEGORY_GROUPS}
-              placeholder="Ungrouped"
+              options={groupOptions}
+              disabled={isLoadingOptions}
+              placeholder={isLoadingOptions ? 'Loading groups...' : 'Select a group'}
+              error={errors.categoryGroup}
             />
 
             <ModernSelect
@@ -447,14 +545,20 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
 
             <ModernSelect
               id="income-subcategory"
-              label="Subcategory (optional)"
+              label="Subcategory"
+              required
               value={form.subcategory}
               onChange={(val) => updateField('subcategory', val)}
               options={subcategoryOptions}
               placeholder={
-                form.category ? 'Select a subcategory' : 'Select a category first'
+                !form.category
+                  ? 'Select a category first'
+                  : subcategoryOptions.length === 0
+                  ? 'No subcategories found'
+                  : 'Select a subcategory'
               }
-              disabled={!form.category}
+              disabled={!form.category || subcategoryOptions.length === 0}
+              error={errors.subcategory}
             />
 
             <ModernSelect
@@ -479,7 +583,7 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
                 setTouched((prev) => ({ ...prev, bankAccount: true }))
                 updateField('bankAccount', val)
               }}
-              options={BANK_ACCOUNTS}
+              options={bankAccountOptions}
               placeholder={
                 !form.paymentMethod
                   ? 'Select a payment method first'
@@ -634,9 +738,14 @@ export default function AddIncome({ onNavigate, onAddIncome }) {
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
-              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97 active:translate-y-px"
+              disabled={isSubmitting || isLoadingOptions || (isEditing && !isDirty)}
+              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/30 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-sm transition-all hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Save income
+              {isSubmitting
+                ? 'Saving...'
+                : isEditing
+                  ? 'Save changes'
+                  : 'Save income'}
             </button>
           </div>
         </form>
