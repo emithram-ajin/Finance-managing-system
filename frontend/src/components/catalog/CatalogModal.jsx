@@ -109,7 +109,8 @@ export function CatalogModal({
     onSubmit(normalized)
   }
 
-  // Live GST & margin calculation preview
+  // Live GST & margin calculation preview (only shown for catalog price/tax forms)
+  const hasPriceField = fields.some((f) => f.name === 'price')
   const sellingPrice = Number(values.price) || 0
   const costPriceRaw = values.costPrice
   const hasCostField = fields.some((f) => f.name === 'costPrice')
@@ -247,44 +248,46 @@ export function CatalogModal({
             </div>
 
             {/* Live GST & Profit Margin Preview */}
-            <div className="mt-4 rounded-xl border border-[#d8e7ea] bg-[#f5fbfc] px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
-                  <div>
-                    <span className="text-slate-500">Base: </span>
-                    <span className="font-semibold text-slate-800">
-                      {formatINR(sellingPrice)}
-                    </span>
+            {hasPriceField && (
+              <div className="mt-4 rounded-xl border border-[#d8e7ea] bg-[#f5fbfc] px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+                    <div>
+                      <span className="text-slate-500">Base: </span>
+                      <span className="font-semibold text-slate-800">
+                        {formatINR(sellingPrice)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">GST ({gstRate}%): </span>
+                      <span className="font-semibold text-[#124f5d]">
+                        +{formatINR(gstAmount)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Total incl. GST: </span>
+                      <span className="font-bold text-slate-900">
+                        {formatINR(totalWithGst)}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-slate-500">GST ({gstRate}%): </span>
-                    <span className="font-semibold text-[#124f5d]">
-                      +{formatINR(gstAmount)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Total incl. GST: </span>
-                    <span className="font-bold text-slate-900">
-                      {formatINR(totalWithGst)}
-                    </span>
-                  </div>
-                </div>
 
-                {hasCostPrice && sellingPrice > 0 && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
-                      unitMargin > 0
-                        ? 'bg-[#edf7f6] text-[#0d6e68]'
-                        : unitMargin === 0
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-red-50 text-red-700'
-                    }`}
-                  >
-                    Margin: {formatINR(unitMargin)} ({marginPct}%)
-                  </span>
-                )}
+                  {hasCostPrice && sellingPrice > 0 && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${
+                        unitMargin > 0
+                          ? 'bg-[#edf7f6] text-[#0d6e68]'
+                          : unitMargin === 0
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-red-50 text-red-700'
+                      }`}
+                    >
+                      Margin: {formatINR(unitMargin)} ({marginPct}%)
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#d8e7ea] bg-[#f8fbfb] px-4 py-3.5 sm:px-6">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRightIcon,
   ChevronDownIcon,
@@ -11,6 +11,16 @@ import {
 } from '../../components/catalog/CatalogIcons'
 import { CatalogModal, ConfirmDeleteModal } from '../../components/catalog/CatalogModal'
 import { CustomSelect } from '../../components/common/CustomSelect'
+import { InvoiceTemplateModal } from '../../components/sales/InvoiceTemplateModal'
+import { useAuth } from '../../context/AuthContext'
+import { getCompanySettings } from '../../services/companySettingsService'
+import { getCustomers } from '../../services/customerService'
+import {
+  createInvoice,
+  deleteInvoice,
+  getInvoices,
+  updateInvoice,
+} from '../../services/invoiceService'
 import {
   createRecordId,
   formatINR,
@@ -20,6 +30,7 @@ import {
 import './invoices.css'
 
 const STORAGE_KEY = 'ledgerline_sales_invoices'
+const CUSTOMERS_STORAGE_KEY = 'ledgerline_sales_customers_v1'
 const PAGE_SIZE = 10
 
 const INVOICE_STATUS_OPTIONS = [
@@ -42,7 +53,7 @@ const INVOICE_FIELDS = [
     label: 'Invoice number',
     type: 'text',
     required: true,
-    placeholder: 'e.g. INV-2026-001',
+    placeholder: 'e.g. INV-2027-0001',
     span: 'half',
   },
   {
@@ -95,10 +106,10 @@ const INVOICE_FIELDS = [
   },
 ]
 
-function getDefaultInvoiceValues() {
+function getDefaultInvoiceValues(suggestedNumber = '') {
   const today = new Date().toISOString().slice(0, 10)
   return {
-    invoiceNumber: '',
+    invoiceNumber: suggestedNumber,
     customerName: '',
     issueDate: today,
     dueDate: today,
@@ -108,8 +119,36 @@ function getDefaultInvoiceValues() {
   }
 }
 
+function DocumentIcon() {
+  return (
+    <svg
+      width={15}
+      height={15}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="8" y1="13" x2="16" y2="13" />
+      <line x1="8" y1="17" x2="13" y2="17" />
+    </svg>
+  )
+}
+
 export function InvoicesPage({ onNavigate }) {
+  const { user } = useAuth()
+
   const [records, setRecords] = useState(() => loadStoredRecords(STORAGE_KEY))
+  const [customers, setCustomers] = useState(() =>
+    loadStoredRecords(CUSTOMERS_STORAGE_KEY),
+  )
+  const [companySettings, setCompanySettings] = useState(null)
+
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -123,7 +162,36 @@ export function InvoicesPage({ onNavigate }) {
     record: null,
     instanceKey: 0,
   })
+  const [templateInvoice, setTemplateInvoice] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    Promise.allSettled([
+      getInvoices(),
+      getCustomers(),
+      getCompanySettings(),
+    ]).then(([invRes, custRes, settingsRes]) => {
+      if (cancelled) return
+
+      if (invRes.status === 'fulfilled' && Array.isArray(invRes.value)) {
+        setRecords(invRes.value)
+        saveStoredRecords(STORAGE_KEY, invRes.value)
+      }
+      if (custRes.status === 'fulfilled' && Array.isArray(custRes.value)) {
+        setCustomers(custRes.value)
+        saveStoredRecords(CUSTOMERS_STORAGE_KEY, custRes.value)
+      }
+      if (settingsRes.status === 'fulfilled' && settingsRes.value) {
+        setCompanySettings(settingsRes.value)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const activeFilterCount =
     (statusFilter !== 'all' ? 1 : 0) + (sortBy !== 'newest' ? 1 : 0)
@@ -175,6 +243,10 @@ export function InvoicesPage({ onNavigate }) {
     safePage * PAGE_SIZE,
   )
 
+  const suggestedInvoiceNumber = `INV-${new Date().getFullYear()}-${String(
+    records.length + 1,
+  ).padStart(4, '0')}`
+
   const persistRecords = (nextRecords) => {
     setRecords(nextRecords)
     saveStoredRecords(STORAGE_KEY, nextRecords)
@@ -222,31 +294,70 @@ export function InvoicesPage({ onNavigate }) {
     setModalState((prev) => ({ ...prev, open: false }))
   }
 
-  const handleSaveInvoice = (formValues) => {
+  const handleSaveInvoice = async (formValues) => {
     const now = Date.now()
-    if (modalState.mode === 'edit' && modalState.record) {
-      const updated = records.map((rec) =>
-        rec.id === modalState.record.id
-          ? { ...rec, ...formValues, updatedAt: now }
-          : rec,
-      )
-      persistRecords(updated)
-    } else {
-      const newRecord = {
-        id: createRecordId('inv'),
-        ...formValues,
-        createdAt: now,
-        updatedAt: now,
-      }
-      persistRecords([newRecord, ...records])
-      setPage(1)
+    const isEdit = modalState.mode === 'edit' && modalState.record
+    const matchedCustomer = customers.find(
+      (c) =>
+        String(c.name || '').trim().toLowerCase() ===
+        String(formValues.customerName || '').trim().toLowerCase(),
+    )
+
+    const enrichedPayload = {
+      ...formValues,
+      customerId: matchedCustomer ? String(matchedCustomer.id || matchedCustomer._id) : null,
+      customerContact: matchedCustomer?.contact || '',
+      customerGstin:
+        matchedCustomer?.gstStatus === 'Registered' ? matchedCustomer?.gstin || '' : '',
+      customerAddress: matchedCustomer?.address || '',
+      preparedBy:
+        (isEdit ? modalState.record.preparedBy : '') ||
+        user?.name ||
+        user?.email ||
+        'Staff',
     }
-    closeModal()
+
+    const fallbackRecord = {
+      id: isEdit ? modalState.record.id : createRecordId('inv'),
+      ...enrichedPayload,
+      createdAt: isEdit ? modalState.record.createdAt || now : now,
+      updatedAt: now,
+    }
+
+    let savedRecord = fallbackRecord
+    try {
+      const apiResult = isEdit
+        ? await updateInvoice(modalState.record.id, enrichedPayload)
+        : await createInvoice(enrichedPayload)
+      if (apiResult) {
+        savedRecord = apiResult
+      }
+    } catch {
+      // Fall back to localStorage when backend/DB is unavailable
+    }
+
+    if (isEdit) {
+      persistRecords(
+        records.map((rec) => (rec.id === modalState.record.id ? savedRecord : rec)),
+      )
+      closeModal()
+    } else {
+      persistRecords([savedRecord, ...records])
+      setPage(1)
+      closeModal()
+      setTemplateInvoice(savedRecord)
+    }
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return
-    const next = records.filter((rec) => rec.id !== deleteTarget.id)
+    const targetId = deleteTarget.id
+    try {
+      await deleteInvoice(targetId)
+    } catch {
+      // Fall back to localStorage when backend/DB is unavailable
+    }
+    const next = records.filter((rec) => rec.id !== targetId)
     persistRecords(next)
     setDeleteTarget(null)
   }
@@ -447,6 +558,15 @@ export function InvoicesPage({ onNavigate }) {
                             <button
                               type="button"
                               className="invoices-icon-btn"
+                              onClick={() => setTemplateInvoice(record)}
+                              aria-label={`View or download PDF for ${record.invoiceNumber}`}
+                              title="View / Download PDF"
+                            >
+                              <DocumentIcon />
+                            </button>
+                            <button
+                              type="button"
+                              className="invoices-icon-btn"
                               onClick={() => openEditModal(record)}
                               aria-label={`Edit ${record.invoiceNumber}`}
                               title="Edit"
@@ -507,13 +627,22 @@ export function InvoicesPage({ onNavigate }) {
         isOpen={modalState.open}
         eyebrow="Sales · INR"
         title={modalState.mode === 'edit' ? 'Edit invoice' : 'Generate invoice'}
+        isEditMode={modalState.mode === 'edit'}
         fields={INVOICE_FIELDS}
-        defaultValues={getDefaultInvoiceValues()}
+        defaultValues={getDefaultInvoiceValues(suggestedInvoiceNumber)}
         initialRecord={modalState.record}
         submitLabel={modalState.mode === 'edit' ? 'Save changes' : 'Generate invoice'}
         onClose={closeModal}
         onSubmit={handleSaveInvoice}
       />
+
+      {templateInvoice && (
+        <InvoiceTemplateModal
+          invoice={templateInvoice}
+          companySettings={companySettings}
+          onClose={() => setTemplateInvoice(null)}
+        />
+      )}
 
       {deleteTarget && (
         <ConfirmDeleteModal
