@@ -95,34 +95,7 @@ function DocumentIcon() {
   )
 }
 
-function CalculatorFabIcon() {
-  return (
-    <svg
-      width={17}
-      height={17}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="4" y="2" width="16" height="20" rx="2" />
-      <line x1="8" y1="6" x2="16" y2="6" />
-      <line x1="8" y1="11" x2="8.01" y2="11" />
-      <line x1="12" y1="11" x2="12.01" y2="11" />
-      <line x1="16" y1="11" x2="16.01" y2="11" />
-      <line x1="8" y1="15" x2="8.01" y2="15" />
-      <line x1="12" y1="15" x2="12.01" y2="15" />
-      <line x1="16" y1="15" x2="16.01" y2="15" />
-      <line x1="8" y1="19" x2="8.01" y2="19" />
-      <line x1="12" y1="19" x2="16" y2="19" />
-    </svg>
-  )
-}
-
-export function QuotationsPage({ onNavigate }) {
+export function QuotationsPage() {
   const { user } = useAuth()
 
   const [mode, setMode] = useState('standard')
@@ -315,15 +288,15 @@ export function QuotationsPage({ onNavigate }) {
       const items =
         Array.isArray(quotation.lineItems) && quotation.lineItems.length > 0
           ? quotation.lineItems.map((item, idx) => ({
-              id: `line-${idx}-${Date.now()}`,
-              productId: item.productId || '',
-              description: item.description || '',
-              hsnCode: item.hsnCode || '',
-              unit: item.unit || 'pcs',
-              qty: String(item.qty || 1),
-              rate: String(item.rate ?? ''),
-              taxRate: String(item.taxRate ?? '0'),
-            }))
+            id: `line-${idx}-${Date.now()}`,
+            productId: item.productId || '',
+            description: item.description || '',
+            hsnCode: item.hsnCode || '',
+            unit: item.unit || 'pcs',
+            qty: String(item.qty || 1),
+            rate: String(item.rate ?? ''),
+            taxRate: String(item.taxRate ?? '0'),
+          }))
           : [createEmptyProposalItem()]
       setLineItems(items)
     } else {
@@ -369,21 +342,21 @@ export function QuotationsPage({ onNavigate }) {
     const payload =
       mode === 'detailed'
         ? {
-            mode: 'detailed',
-            proposalTitle: proposalTitle.trim(),
-            customerId: normalizedCustomerId,
-            validUntil,
-            notes: notes.trim(),
-            lineItems: normalizedDetailedItems,
-          }
+          mode: 'detailed',
+          proposalTitle: proposalTitle.trim(),
+          customerId: normalizedCustomerId,
+          validUntil,
+          notes: notes.trim(),
+          lineItems: normalizedDetailedItems,
+        }
         : {
-            mode: 'standard',
-            customerId: normalizedCustomerId,
-            productId,
-            quantity: Math.max(1, Number(quantity) || 1),
-            validUntil,
-            notes: notes.trim(),
-          }
+          mode: 'standard',
+          customerId: normalizedCustomerId,
+          productId,
+          quantity: Math.max(1, Number(quantity) || 1),
+          validUntil,
+          notes: notes.trim(),
+        }
 
     // Build an optimistic/offline snapshot so the template works even if DB is disconnected
     const fallbackSnapshot = {
@@ -403,19 +376,19 @@ export function QuotationsPage({ onNavigate }) {
         mode === 'detailed'
           ? normalizedDetailedItems
           : [
-              {
-                productId: selectedProduct.id,
-                isProposedProduct: false,
-                description: selectedProduct.name,
-                hsnCode: selectedProduct.hsnCode || '',
-                unit: selectedProduct.unit || 'pcs',
-                qty: payload.quantity,
-                rate: pricingSummary.rate,
-                taxRate: pricingSummary.taxRate,
-                taxAmount: pricingSummary.taxTotal,
-                lineTotal: pricingSummary.total,
-              },
-            ],
+            {
+              productId: selectedProduct.id,
+              isProposedProduct: false,
+              description: selectedProduct.name,
+              hsnCode: selectedProduct.hsnCode || '',
+              unit: selectedProduct.unit || 'pcs',
+              qty: payload.quantity,
+              rate: pricingSummary.rate,
+              taxRate: pricingSummary.taxRate,
+              taxAmount: pricingSummary.taxTotal,
+              lineTotal: pricingSummary.total,
+            },
+          ],
       subtotal: pricingSummary.subtotal,
       taxTotal: pricingSummary.taxTotal,
       total: pricingSummary.total,
@@ -488,11 +461,11 @@ export function QuotationsPage({ onNavigate }) {
     !isSubmitting &&
     (mode === 'detailed'
       ? lineItems.some(
-          (item) =>
-            String(item?.description || '').trim() &&
-            Number(item?.rate) >= 0 &&
-            Number(item?.qty) > 0,
-        )
+        (item) =>
+          String(item?.description || '').trim() &&
+          Number(item?.rate) >= 0 &&
+          Number(item?.qty) > 0,
+      )
       : activeProducts.length > 0 && Boolean(productId) && Number(quantity) > 0)
 
   const isDetailed = mode === 'detailed'
@@ -859,9 +832,9 @@ export function QuotationsPage({ onNavigate }) {
                   const itemSummary =
                     record.mode === 'detailed'
                       ? record.proposalTitle ||
-                        (itemCount > 1
-                          ? `${firstItem?.description || 'Items'} (+${itemCount - 1} more)`
-                          : firstItem?.description || '—')
+                      (itemCount > 1
+                        ? `${firstItem?.description || 'Items'} (+${itemCount - 1} more)`
+                        : firstItem?.description || '—')
                       : firstItem?.description || record.productName || '—'
                   return (
                     <tr key={record.id}>
@@ -912,15 +885,6 @@ export function QuotationsPage({ onNavigate }) {
           </div>
         )}
       </div>
-
-      <button
-        type="button"
-        className="quotations-calculator-fab"
-        onClick={() => onNavigate?.('/finance/calculator')}
-      >
-        <CalculatorFabIcon />
-        <span>Calculator</span>
-      </button>
 
       {templateQuotation && (
         <QuotationTemplateModal
