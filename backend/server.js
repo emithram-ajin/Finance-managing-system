@@ -17,6 +17,7 @@ import customersRouter from './routes/customers.js'
 import notesRouter from './routes/notes.js'
 import productsRouter from './routes/products.js'
 import quotationsRouter from './routes/quotations.js'
+import servicesRouter from './routes/services.js'
 import staffRouter from './routes/staff.js'
 
 const app = express()
@@ -43,6 +44,7 @@ app.use('/api/customers', customersRouter)
 app.use('/api/notes', notesRouter)
 app.use('/api/products', productsRouter)
 app.use('/api/quotations', quotationsRouter)
+app.use('/api/services', servicesRouter)
 
 app.use((error, request, response, next) => {
   console.error('API request failed:', error)
