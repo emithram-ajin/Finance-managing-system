@@ -12,6 +12,7 @@ import companySettingsRouter from './routes/companySettings.js'
 import expensesRouter from './routes/expenses.js'
 import expenseRefundsRouter from './routes/expenseRefunds.js'
 import incomesRouter from './routes/incomes.js'
+import invoicesRouter from './routes/invoices.js'
 import customersRouter from './routes/customers.js'
 import notesRouter from './routes/notes.js'
 import productsRouter from './routes/products.js'
@@ -37,6 +38,7 @@ app.use('/api/categories', categoriesRouter)
 app.use('/api/expenses', expensesRouter)
 app.use('/api/expense-refunds', expenseRefundsRouter)
 app.use('/api/incomes', incomesRouter)
+app.use('/api/invoices', invoicesRouter)
 app.use('/api/customers', customersRouter)
 app.use('/api/notes', notesRouter)
 app.use('/api/products', productsRouter)
