@@ -4,6 +4,8 @@ import {
   findNavItemByPath,
   getNavigationForRole,
 } from '../../config/navigation'
+import { ConfirmModal } from '../common/ConfirmModal'
+import { FloatingCalculator } from '../common/FloatingCalculator'
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
 import { FloatingCalculator } from '../common/FloatingCalculator'
@@ -12,6 +14,8 @@ import { sweetAlert } from '../common/SweetAlert'
 export function AppLayout({ activePath, onNavigate, children }) {
   const { role, user, canManageStaff, signOut } = useAuth()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
 
   const navItems = getNavigationForRole(role, { canManageStaff })
   const { group, item } = findNavItemByPath(activePath, navItems)
@@ -25,8 +29,19 @@ export function AppLayout({ activePath, onNavigate, children }) {
     if (!isConfirmed) return
 
     setIsSidebarOpen(false)
-    await signOut()
-    onNavigate('/overview')
+    setIsSignOutConfirmOpen(true)
+  }
+
+  const handleConfirmSignOut = async () => {
+    if (isSigningOut) return
+    setIsSigningOut(true)
+    try {
+      await signOut()
+      setIsSignOutConfirmOpen(false)
+      onNavigate('/overview')
+    } finally {
+      setIsSigningOut(false)
+    }
   }
 
   return (
@@ -44,7 +59,7 @@ export function AppLayout({ activePath, onNavigate, children }) {
         <Navbar
           sectionLabel={group ? group.label : 'Workspace'}
           currentLabel={item.label}
-          onSignOut={handleSignOut}
+          onSignOut={handleRequestSignOut}
           onOpenSidebar={() => setIsSidebarOpen(true)}
         />
 
@@ -52,6 +67,25 @@ export function AppLayout({ activePath, onNavigate, children }) {
       </div>
 
       <FloatingCalculator onOpenNotes={() => onNavigate('/finance/calculator')} />
+
+      <ConfirmModal
+        isOpen={isSignOutConfirmOpen}
+        variant="danger"
+        title="Sign out of Esta?"
+        description={
+          user?.email || user?.name
+            ? `You will be signed out of ${user.email || user.name} and returned to the login screen.`
+            : 'You will be signed out of your workspace and returned to the login screen.'
+        }
+        confirmLabel="Sign out"
+        cancelLabel="Cancel"
+        isLoading={isSigningOut}
+        loadingLabel="Signing out..."
+        onConfirm={handleConfirmSignOut}
+        onCancel={() => {
+          if (!isSigningOut) setIsSignOutConfirmOpen(false)
+        }}
+      />
     </div>
   )
 }
