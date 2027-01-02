@@ -13,28 +13,50 @@ export function ModernSelect({
   required = false,
   compact = false,
   placement = 'bottom',
+  searchable = false,
+  searchPlaceholder = 'Search...',
 }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const containerRef = useRef(null)
+  const searchInputRef = useRef(null)
 
   const selectedOption = options.find((opt) => opt.value === value)
+
+  const filteredOptions = searchable && searchQuery.trim()
+    ? options.filter((opt) => {
+        const q = searchQuery.trim().toLowerCase()
+        return (
+          String(opt.label || '').toLowerCase().includes(q) ||
+          String(opt.sublabel || '').toLowerCase().includes(q)
+        )
+      })
+    : options
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setIsOpen(false)
+        setSearchQuery('')
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    if (isOpen && searchable) {
+      searchInputRef.current?.focus()
+    }
+  }, [isOpen, searchable])
+
   const handleToggle = () => {
     if (disabled) return
     setIsOpen((prev) => {
       const next = !prev
       if (next) {
+        setSearchQuery('')
         const idx = options.findIndex((o) => o.value === value)
         setHighlightedIndex(idx >= 0 ? idx : 0)
       }
@@ -45,6 +67,7 @@ export function ModernSelect({
   const handleSelect = (opt) => {
     onChange(opt.value)
     setIsOpen(false)
+    setSearchQuery('')
   }
 
   const handleKeyDown = (e) => {
@@ -60,17 +83,22 @@ export function ModernSelect({
     if (e.key === 'Escape') {
       e.preventDefault()
       setIsOpen(false)
+      setSearchQuery('')
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setHighlightedIndex((prev) => (prev + 1) % Math.max(options.length, 1))
+      setHighlightedIndex((prev) => (prev + 1) % Math.max(filteredOptions.length, 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setHighlightedIndex((prev) =>
-        prev <= 0 ? Math.max(options.length - 1, 0) : prev - 1
+        prev <= 0 ? Math.max(filteredOptions.length - 1, 0) : prev - 1
       )
-    } else if (e.key === 'Enter' && highlightedIndex >= 0 && options[highlightedIndex]) {
+    } else if (
+      e.key === 'Enter' &&
+      highlightedIndex >= 0 &&
+      filteredOptions[highlightedIndex]
+    ) {
       e.preventDefault()
-      handleSelect(options[highlightedIndex])
+      handleSelect(filteredOptions[highlightedIndex])
     }
   }
 
@@ -135,63 +163,86 @@ export function ModernSelect({
         </button>
 
         {isOpen && (
-          <ul
-            className={`absolute left-0 right-0 z-40 m-0 max-h-60 list-none overflow-y-auto rounded-[14px] border border-[#d3e2e0] bg-white p-1.5 shadow-xl ${
+          <div
+            className={`absolute left-0 right-0 z-40 rounded-[14px] border border-[#d3e2e0] bg-white p-1.5 shadow-xl ${
               placement === 'top' ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'
             }`}
-            role="listbox"
-            aria-labelledby={id}
           >
-            {options.length === 0 ? (
-              <li className="p-3 text-center text-[13px] text-slate-500">
-                No options available
-              </li>
-            ) : (
-              options.map((opt, index) => {
-                const isSelected = opt.value === value
-                const isHighlighted = index === highlightedIndex
-                return (
-                  <li
-                    key={opt.value}
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-[9px] px-[11px] py-[9px] text-sm transition-colors ${
-                      isSelected
-                        ? 'bg-[#edf7f6] font-semibold text-[#0d6e68]'
-                        : isHighlighted
-                        ? 'bg-[#f5faf9] text-slate-900'
-                        : 'text-slate-900'
-                    }`}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onClick={() => handleSelect(opt)}
-                  >
-                    <div className="flex flex-col gap-0.5">
-                      <span>{opt.label}</span>
-                      {opt.sublabel && (
-                        <span className="text-xs text-slate-500">{opt.sublabel}</span>
-                      )}
-                    </div>
-                    {isSelected && (
-                      <svg
-                        className="shrink-0 text-[#0f766e]"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    )}
-                  </li>
-                )
-              })
+            {searchable && (
+              <div className="mb-1.5 px-1 pt-0.5">
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setHighlightedIndex(0)
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder={searchPlaceholder}
+                  className="h-9 w-full rounded-lg border border-[#d3e2e0] bg-[#f8fbfb] px-2.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none"
+                />
+              </div>
             )}
-          </ul>
+
+            <ul
+              className="m-0 max-h-56 list-none overflow-y-auto p-0"
+              role="listbox"
+              aria-labelledby={id}
+            >
+              {filteredOptions.length === 0 ? (
+                <li className="p-3 text-center text-[13px] text-slate-500">
+                  {searchable && searchQuery.trim()
+                    ? 'No matching options'
+                    : 'No options available'}
+                </li>
+              ) : (
+                filteredOptions.map((opt, index) => {
+                  const isSelected = opt.value === value
+                  const isHighlighted = index === highlightedIndex
+                  return (
+                    <li
+                      key={opt.value}
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-[9px] px-[11px] py-[9px] text-sm transition-colors ${
+                        isSelected
+                          ? 'bg-[#edf7f6] font-semibold text-[#0d6e68]'
+                          : isHighlighted
+                          ? 'bg-[#f5faf9] text-slate-900'
+                          : 'text-slate-900'
+                      }`}
+                      onMouseEnter={() => setHighlightedIndex(index)}
+                      onClick={() => handleSelect(opt)}
+                    >
+                      <div className="flex flex-col gap-0.5">
+                        <span>{opt.label}</span>
+                        {opt.sublabel && (
+                          <span className="text-xs text-slate-500">{opt.sublabel}</span>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <svg
+                          className="shrink-0 text-[#0f766e]"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </li>
+                  )
+                })
+              )}
+            </ul>
+          </div>
         )}
       </div>
 

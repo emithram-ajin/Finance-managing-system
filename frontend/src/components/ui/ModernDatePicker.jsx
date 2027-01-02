@@ -44,6 +44,7 @@ export function ModernDatePicker({
   onChange,
   error = '',
   required = false,
+  maxDate = '',
 }) {
   const selectedDate = parseISODate(value)
   const today = new Date()
@@ -231,21 +232,27 @@ export function ModernDatePicker({
                 const cellISO = toISODate(cell.date)
                 const isSelected = cellISO === value
                 const isToday = cellISO === todayISO
+                const isDisabled = Boolean(maxDate && cellISO > maxDate)
 
                 return (
                   <button
                     key={cellISO}
                     type="button"
-                    className={`h-[34px] cursor-pointer rounded-[9px] text-[13px] transition-colors ${
-                      isSelected
-                        ? 'border-none bg-[#0f766e] font-semibold text-white hover:bg-[#0d6e68]'
+                    disabled={isDisabled}
+                    className={`h-[34px] rounded-[9px] text-[13px] transition-colors ${
+                      isDisabled
+                        ? 'cursor-not-allowed border-none bg-transparent font-medium text-slate-300 opacity-50'
+                        : isSelected
+                        ? 'cursor-pointer border-none bg-[#0f766e] font-semibold text-white hover:bg-[#0d6e68]'
                         : isToday
-                        ? 'border border-[#0f766e] bg-transparent font-semibold text-[#0f766e] hover:bg-[#f5faf9]'
+                        ? 'cursor-pointer border border-[#0f766e] bg-transparent font-semibold text-[#0f766e] hover:bg-[#f5faf9]'
                         : cell.outside
-                        ? 'border-none bg-transparent font-medium text-slate-300 hover:bg-[#f5faf9] hover:text-[#0f766e]'
-                        : 'border-none bg-transparent font-medium text-slate-900 hover:bg-[#f5faf9] hover:text-[#0f766e]'
+                        ? 'cursor-pointer border-none bg-transparent font-medium text-slate-300 hover:bg-[#f5faf9] hover:text-[#0f766e]'
+                        : 'cursor-pointer border-none bg-transparent font-medium text-slate-900 hover:bg-[#f5faf9] hover:text-[#0f766e]'
                     }`}
-                    onClick={() => handlePickDay(cell.date)}
+                    onClick={() => {
+                      if (!isDisabled) handlePickDay(cell.date)
+                    }}
                   >
                     {cell.day}
                   </button>

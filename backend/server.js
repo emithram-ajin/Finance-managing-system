@@ -15,6 +15,7 @@ import incomesRouter from './routes/incomes.js'
 import invoicesRouter from './routes/invoices.js'
 import customersRouter from './routes/customers.js'
 import notesRouter from './routes/notes.js'
+import payrollRouter from './routes/payroll.js'
 import productsRouter from './routes/products.js'
 import quotationsRouter from './routes/quotations.js'
 import servicesRouter from './routes/services.js'
@@ -42,6 +43,7 @@ app.use('/api/incomes', incomesRouter)
 app.use('/api/invoices', invoicesRouter)
 app.use('/api/customers', customersRouter)
 app.use('/api/notes', notesRouter)
+app.use('/api/payroll', payrollRouter)
 app.use('/api/products', productsRouter)
 app.use('/api/quotations', quotationsRouter)
 app.use('/api/services', servicesRouter)

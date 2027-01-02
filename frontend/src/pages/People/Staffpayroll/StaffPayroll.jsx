@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ModernDatePicker } from '../../../components/ui/ModernDatePicker'
 import { ModernSelect } from '../../../components/ui/ModernSelect'
+import { sweetAlert } from '../../../components/common/SweetAlert'
+import {
+  createPayrollEntry,
+  getPayrollEntries,
+} from '../../../services/payrollService'
 
 const PAYMENT_TYPE_OPTIONS = [
   { value: 'Salary payment', label: 'Salary payment' },
@@ -12,6 +17,13 @@ const PAYMENT_METHOD_OPTIONS = [
   { value: 'UPI', label: 'UPI' },
   { value: 'Bank Transfer', label: 'Bank Transfer' },
   { value: 'Cheque', label: 'Cheque' },
+]
+
+const PAGE_SIZE_OPTIONS = [
+  { value: 5, label: '5' },
+  { value: 10, label: '10' },
+  { value: 25, label: '25' },
+  { value: 50, label: '50' },
 ]
 
 const MONTHS = [
@@ -245,6 +257,8 @@ export default function StaffPayroll({ staffList = [] }) {
   const csvInputRef = useRef(null)
 
   const [registerEntries, setRegisterEntries] = useState(INITIAL_REGISTER)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const [employee, setEmployee] = useState('')
   const [paymentType, setPaymentType] = useState('Salary payment')
@@ -255,6 +269,24 @@ export default function StaffPayroll({ staffList = [] }) {
   const [reference, setReference] = useState('')
   const [errors, setErrors] = useState({})
   const [formBanner, setFormBanner] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const remote = await getPayrollEntries()
+        if (active && Array.isArray(remote)) {
+          setRegisterEntries(remote)
+        }
+      } catch {
+        // Keep initial entries if API is unavailable
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const employeeOptions = useMemo(
     () =>
@@ -352,7 +384,7 @@ export default function StaffPayroll({ staffList = [] }) {
     if (csvInputRef.current) csvInputRef.current.value = ''
   }
 
-  const handleSavePayment = (e) => {
+  const handleSavePayment = async (e) => {
     e.preventDefault()
     setFormBanner(null)
 
@@ -362,7 +394,11 @@ export default function StaffPayroll({ staffList = [] }) {
     if (!String(amount).trim() || Number.isNaN(amtNum) || amtNum <= 0) {
       nextErrors.amount = 'Enter a valid amount greater than 0.'
     }
-    if (!paidOn) nextErrors.paidOn = 'Payment date is required.'
+    if (!paidOn) {
+      nextErrors.paidOn = 'Payment date is required.'
+    } else if (paidOn > getTodayISO()) {
+      nextErrors.paidOn = 'Payment date cannot be in the future.'
+    }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
@@ -374,26 +410,51 @@ export default function StaffPayroll({ staffList = [] }) {
     }
 
     const isSalary = paymentType === 'Salary payment'
-    const newEntry = {
-      id: `pay-${Date.now()}`,
-      paidOn,
-      employee,
-      type: paymentType,
-      salaryMonth: isSalary ? salaryMonth : '—',
-      reference: reference.trim()
-        ? `${paymentMethod} · ${reference.trim()}`
-        : paymentMethod,
-      amount: amtNum,
-    }
+    setIsSaving(true)
+    try {
+      const created = await createPayrollEntry({
+        paidOn,
+        employee,
+        type: paymentType,
+        salaryMonth: isSalary ? salaryMonth : '',
+        paymentMethod,
+        reference: reference.trim(),
+        amount: amtNum,
+      })
 
-    setRegisterEntries((prev) => [newEntry, ...prev])
-    setAmount('')
-    setReference('')
-    setErrors({})
-    setFormBanner({
-      type: 'success',
-      message: `${paymentType} of ${formatINR(amtNum)} recorded for ${employee}.`,
-    })
+      const newEntry = created || {
+        id: `pay-${Date.now()}`,
+        paidOn,
+        employee,
+        type: paymentType,
+        salaryMonth: isSalary ? salaryMonth : '—',
+        reference: reference.trim()
+          ? `${paymentMethod} · ${reference.trim()}`
+          : paymentMethod,
+        amount: amtNum,
+      }
+
+      setRegisterEntries((prev) => [newEntry, ...prev])
+      setCurrentPage(1)
+      setAmount('')
+      setReference('')
+      setErrors({})
+      const msg = `${paymentType} of ${formatINR(amtNum)} recorded for ${employee}.`
+      setFormBanner({
+        type: 'success',
+        message: msg,
+      })
+      await sweetAlert.success('Saved', msg)
+    } catch (err) {
+      const msg = err?.message || 'Unable to save payroll entry.'
+      setFormBanner({
+        type: 'error',
+        message: msg,
+      })
+      await sweetAlert.error('Save failed', msg)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -626,6 +687,8 @@ export default function StaffPayroll({ staffList = [] }) {
               }}
               options={employeeOptions}
               placeholder="Choose an employee"
+              searchable
+              searchPlaceholder="Search by name, code, or role..."
               error={errors.employee}
             />
 
@@ -678,6 +741,7 @@ export default function StaffPayroll({ staffList = [] }) {
               id="payroll-paid-on"
               label="Paid on"
               value={paidOn}
+              maxDate={getTodayISO()}
               onChange={(val) => {
                 setPaidOn(val)
                 if (errors.paidOn) setErrors((p) => ({ ...p, paidOn: '' }))
@@ -710,9 +774,10 @@ export default function StaffPayroll({ staffList = [] }) {
           <div className="pt-1">
             <button
               type="submit"
-              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/35 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-xs transition-all hover:brightness-97 active:translate-y-px"
+              disabled={isSaving}
+              className="inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[#0f766e]/35 bg-gradient-to-br from-[#90d5d0] to-[#67bdb7] px-6 text-sm font-semibold text-[#063d38] shadow-xs transition-all hover:brightness-97 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save staff payment
+              {isSaving ? 'Saving...' : 'Save staff payment'}
             </button>
           </div>
         </form>
@@ -723,10 +788,32 @@ export default function StaffPayroll({ staffList = [] }) {
         className="overflow-hidden rounded-[20px] border border-[#e3eceb] bg-white shadow-[0_4px_20px_rgba(15,23,42,0.03)]"
         aria-labelledby="salary-register-heading"
       >
-        <div className="px-5 pt-5 pb-4 sm:px-6">
-          <h2 id="salary-register-heading" className="m-0 text-[18px] font-semibold text-slate-900">
-            Salary and advance register
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-6">
+          <div>
+            <h2 id="salary-register-heading" className="m-0 text-[18px] font-semibold text-slate-900">
+              Salary and advance register
+            </h2>
+            <p className="mt-0.5 mb-0 text-[13px] text-slate-500">
+              {registerEntries.length}{' '}
+              {registerEntries.length === 1 ? 'entry' : 'entries'} recorded
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[12.5px] font-medium text-slate-500">
+              Rows per page
+            </span>
+            <ModernSelect
+              id="payroll-page-size"
+              value={pageSize}
+              onChange={(val) => {
+                setPageSize(Number(val))
+                setCurrentPage(1)
+              }}
+              options={PAGE_SIZE_OPTIONS}
+              compact
+            />
+          </div>
         </div>
 
         <div className="w-full overflow-x-auto">
@@ -761,32 +848,76 @@ export default function StaffPayroll({ staffList = [] }) {
                   </td>
                 </tr>
               ) : (
-                registerEntries.map((row) => (
-                  <tr key={row.id} className="border-t border-[#e3eceb]">
-                    <td className="whitespace-nowrap px-5 py-4 text-slate-900 sm:px-6">
-                      {row.paidOn}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 font-medium text-slate-900">
-                      {row.employee}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-700">
-                      {row.type}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-700">
-                      {row.salaryMonth}
-                    </td>
-                    <td className="px-4 py-4 text-slate-700">
-                      {row.reference}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right font-medium text-slate-900 sm:px-6">
-                      {formatINR(row.amount)}
-                    </td>
-                  </tr>
-                ))
+                (() => {
+                  const totalPages = Math.max(1, Math.ceil(registerEntries.length / pageSize))
+                  const safePage = Math.min(currentPage, totalPages)
+                  const startIdx = (safePage - 1) * pageSize
+                  return registerEntries
+                    .slice(startIdx, startIdx + pageSize)
+                    .map((row) => (
+                      <tr key={row.id} className="border-t border-[#e3eceb]">
+                        <td className="whitespace-nowrap px-5 py-4 text-slate-900 sm:px-6">
+                          {row.paidOn}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-4 font-medium text-slate-900">
+                          {row.employee}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                          {row.type}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                          {row.salaryMonth}
+                        </td>
+                        <td className="px-4 py-4 text-slate-700">
+                          {row.reference}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-4 text-right font-medium text-slate-900 sm:px-6">
+                          {formatINR(row.amount)}
+                        </td>
+                      </tr>
+                    ))
+                })()
               )}
             </tbody>
           </table>
         </div>
+
+        {registerEntries.length > 0 && (() => {
+          const totalPages = Math.max(1, Math.ceil(registerEntries.length / pageSize))
+          const safePage = Math.min(currentPage, totalPages)
+          const startItem = (safePage - 1) * pageSize + 1
+          const endItem = Math.min(safePage * pageSize, registerEntries.length)
+
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e3eceb] px-5 py-3.5 sm:px-6">
+              <span className="text-[12.5px] text-slate-500">
+                Showing {startItem}–{endItem} of {registerEntries.length}
+              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-4 py-1.5 text-[13px] font-semibold text-slate-700 transition-colors hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Previous
+                </button>
+                <span className="px-1 text-[13px] font-medium text-slate-600">
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-4 py-1.5 text-[13px] font-semibold text-slate-700 transition-colors hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )
+        })()}
       </section>
     </div>
   )

@@ -21,8 +21,14 @@ import {
 } from './CatalogIcons'
 import { CatalogModal, ConfirmDeleteModal } from './CatalogModal'
 import { CustomSelect } from '../common/CustomSelect'
+import { ModernSelect } from '../ui/ModernSelect'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE_OPTIONS = [
+  { value: 5, label: '5' },
+  { value: 10, label: '10' },
+  { value: 25, label: '25' },
+  { value: 50, label: '50' },
+]
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
@@ -188,6 +194,7 @@ export function CatalogRecordsPage({ config, apiAdapter = null }) {
   const [taxFilter, setTaxFilter] = useState('all')
   const [sortBy, setSortBy] = useState('newest')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   useEffect(() => {
     if (!apiAdapter?.list) return undefined
@@ -277,9 +284,9 @@ export function CatalogRecordsPage({ config, apiAdapter = null }) {
   }, [records, categoryFilter, statusFilter, taxFilter, effectiveQuery, sortBy, config.searchFields])
 
   const totalRecords = filteredRecords.length
-  const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize))
   const safePage = Math.min(page, totalPages)
-  const paginatedRecords = filteredRecords.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const paginatedRecords = filteredRecords.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const persistRecords = (nextRecords) => {
     setRecords(nextRecords)
@@ -781,32 +788,56 @@ export function CatalogRecordsPage({ config, apiAdapter = null }) {
           )}
         </div>
 
-        <footer className="flex items-center justify-between gap-3 border-t border-[#e3eceb] px-4 py-3 text-[13.5px] text-slate-500 sm:px-[22px] sm:py-3.5">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e3eceb] px-4 py-3 text-[13.5px] text-slate-500 sm:px-[22px] sm:py-3.5">
           <span>
-            {totalRecords} {totalRecords === 1 ? 'record' : 'records'} · Page {safePage}
-            {totalPages > 1 ? ` of ${totalPages}` : ''}
+            {totalRecords === 0
+              ? '0 records'
+              : `Showing ${(safePage - 1) * pageSize + 1}–${Math.min(
+                  safePage * pageSize,
+                  totalRecords,
+                )} of ${totalRecords} ${totalRecords === 1 ? 'record' : 'records'}`}
           </span>
 
-          {totalPages > 1 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[12.5px] font-medium text-slate-500">
+                Rows per page
+              </span>
+              <ModernSelect
+                id={`${config.id}-page-size`}
+                value={pageSize}
+                onChange={(val) => {
+                  setPageSize(Number(val))
+                  setPage(1)
+                }}
+                options={PAGE_SIZE_OPTIONS}
+                compact
+                placement="top"
+              />
+            </div>
+
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="cursor-pointer rounded-lg border border-[#d3e2e0] bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-900 hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-45"
+                className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-700 hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-45"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
                 Previous
               </button>
+              <span className="px-1 text-[13px] font-medium text-slate-600">
+                Page {safePage} of {totalPages}
+              </span>
               <button
                 type="button"
-                className="cursor-pointer rounded-lg border border-[#d3e2e0] bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-900 hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-45"
+                className="cursor-pointer rounded-full border border-[#d3e2e0] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-slate-700 hover:bg-[#f5faf9] disabled:cursor-not-allowed disabled:opacity-45"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
                 Next
               </button>
             </div>
-          )}
+          </div>
         </footer>
       </div>
 
