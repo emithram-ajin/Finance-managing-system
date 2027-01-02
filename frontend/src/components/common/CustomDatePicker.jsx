@@ -58,6 +58,8 @@ export function CustomDatePicker({
   placeholder = 'dd/mm/yyyy',
   hasError = false,
   size = 'md',
+  minDate = '',
+  allowClear = true,
 }) {
   const parsedValue = useMemo(() => parseISODate(value), [value])
   const [isOpen, setIsOpen] = useState(false)
@@ -227,6 +229,7 @@ export function CustomDatePicker({
         createPortal(
           <div
             ref={popoverRef}
+            data-custom-datepicker-popover="true"
             role="dialog"
             aria-label="Choose date"
             className="z-[130] rounded-xl border border-[#d8e7ea] bg-white p-3 shadow-[0_12px_32px_rgba(15,23,42,0.12),0_2px_6px_rgba(15,23,42,0.04)]"
@@ -292,6 +295,7 @@ export function CustomDatePicker({
             <div className="grid grid-cols-7 gap-0.5">
               {calendarDays.map(({ date, inMonth }) => {
                 const iso = toISODate(date)
+                const isDisabled = Boolean(minDate && iso < minDate)
                 const isSelected = iso === value
                 const isToday = iso === todayISO
 
@@ -308,13 +312,20 @@ export function CustomDatePicker({
                   cellClass =
                     'bg-[#0f766e] font-semibold text-white hover:bg-[#0d6e68]'
                 }
+                if (isDisabled) {
+                  cellClass = 'cursor-not-allowed text-slate-300 opacity-50'
+                }
 
                 return (
                   <button
                     key={iso}
                     type="button"
-                    className={`flex h-8 w-full cursor-pointer items-center justify-center rounded-lg text-[13px] transition-colors ${cellClass}`}
+                    disabled={isDisabled}
+                    className={`flex h-8 w-full items-center justify-center rounded-lg text-[13px] transition-colors ${
+                      isDisabled ? '' : 'cursor-pointer'
+                    } ${cellClass}`}
                     onClick={() => {
+                      if (isDisabled) return
                       onChange(iso)
                       setIsOpen(false)
                       triggerRef.current?.focus()
@@ -326,21 +337,28 @@ export function CustomDatePicker({
               })}
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between border-t border-[#e3eceb] pt-2">
+            <div
+              className={`mt-2.5 flex items-center border-t border-[#e3eceb] pt-2 ${
+                allowClear ? 'justify-between' : 'justify-end'
+              }`}
+            >
+              {allowClear && (
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-md border-none bg-transparent px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                  onClick={() => {
+                    onChange('')
+                    setIsOpen(false)
+                    triggerRef.current?.focus()
+                  }}
+                >
+                  Clear
+                </button>
+              )}
               <button
                 type="button"
-                className="cursor-pointer rounded-md border-none bg-transparent px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                onClick={() => {
-                  onChange('')
-                  setIsOpen(false)
-                  triggerRef.current?.focus()
-                }}
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                className="cursor-pointer rounded-md border-none bg-[#edf7f6] px-2.5 py-1 text-xs font-semibold text-[#0d6e68] transition-colors hover:bg-[#dcf0ee]"
+                disabled={Boolean(minDate && todayISO < minDate)}
+                className="cursor-pointer rounded-md border-none bg-[#edf7f6] px-2.5 py-1 text-xs font-semibold text-[#0d6e68] transition-colors hover:bg-[#dcf0ee] disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   onChange(todayISO)
                   setIsOpen(false)

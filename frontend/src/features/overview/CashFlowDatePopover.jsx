@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { CustomDatePicker } from '../../components/common/CustomDatePicker'
 import { NavIcon } from '../../components/layout/Icons'
 import {
   FINANCIAL_YEAR,
@@ -80,6 +81,12 @@ export function CashFlowDatePopover({
     if (!isOpen) return
 
     const handleClickOutside = (event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-custom-datepicker-popover="true"]')
+      ) {
+        return
+      }
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setIsOpen(false)
       }
@@ -156,7 +163,7 @@ export function CashFlowDatePopover({
 
       {isOpen && (
         <div
-          className="absolute right-0 z-40 mt-2.5 w-[336px] max-w-[calc(100vw-2.5rem)] rounded-[20px] border border-[#dceae8] bg-white p-4 shadow-[0_18px_44px_rgba(15,23,42,0.14)]"
+          className="absolute right-0 z-40 mt-2.5 w-[356px] max-w-[calc(100vw-2.5rem)] rounded-[20px] border border-[#dceae8] bg-white p-4 shadow-[0_18px_44px_rgba(15,23,42,0.14)]"
           role="dialog"
           aria-label="Choose date range and grouping"
         >
@@ -203,12 +210,12 @@ export function CashFlowDatePopover({
               >
                 From
               </label>
-              <input
+              <CustomDatePicker
                 id="cf-date-start"
-                type="date"
+                size="sm"
+                allowClear={false}
                 value={startDate}
-                onChange={(e) => handleStartChange(e.target.value)}
-                className="w-full rounded-xl border border-[#d3e2e0] bg-white px-2.5 py-2 text-[12.5px] font-medium text-[#0f172a] outline-none transition focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/15"
+                onChange={handleStartChange}
               />
             </div>
 
@@ -219,13 +226,14 @@ export function CashFlowDatePopover({
               >
                 To
               </label>
-              <input
+              <CustomDatePicker
                 id="cf-date-end"
-                type="date"
+                size="sm"
+                allowClear={false}
+                minDate={startDate}
+                hasError={Boolean(startDate && endDate && endDate < startDate)}
                 value={endDate}
-                min={startDate || undefined}
-                onChange={(e) => handleEndChange(e.target.value)}
-                className="w-full rounded-xl border border-[#d3e2e0] bg-white px-2.5 py-2 text-[12.5px] font-medium text-[#0f172a] outline-none transition focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/15"
+                onChange={handleEndChange}
               />
             </div>
           </div>
