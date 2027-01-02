@@ -7,6 +7,7 @@ import {
 import { Navbar } from './Navbar'
 import { Sidebar } from './Sidebar'
 import { FloatingCalculator } from '../common/FloatingCalculator'
+import { sweetAlert } from '../common/SweetAlert'
 
 export function AppLayout({ activePath, onNavigate, children }) {
   const { role, user, canManageStaff, signOut } = useAuth()
@@ -16,6 +17,13 @@ export function AppLayout({ activePath, onNavigate, children }) {
   const { group, item } = findNavItemByPath(activePath, navItems)
 
   const handleSignOut = async () => {
+    const { isConfirmed } = await sweetAlert.confirm(
+      'Sign out?',
+      'Are you sure you want to sign out of your workspace?',
+      'Sign out'
+    )
+    if (!isConfirmed) return
+
     setIsSidebarOpen(false)
     await signOut()
     onNavigate('/overview')
